@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Biblioteca</title>
+<title>Lecturas</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chivo:wght@400;600&family=Unbounded:wght@500;700&display=swap" rel="stylesheet">
@@ -89,10 +89,10 @@ h2 span { color:var(--co); }
 
 <div id="lib">
   <header>
-    <h1>Biblioteca del Puerto<small id="count"></small></h1>
+    <h1>Lecturas<small id="count"></small></h1>
     <nav>
-      <button data-v="t" class="on">Temas</button>
-      <button data-v="o">Orden de lectura</button>
+      <button data-v="o" class="on">Orden de lectura</button>
+      <button data-v="t">Temas</button>
       <button id="out">salir</button>
     </nav>
   </header>
@@ -137,7 +137,7 @@ async function start(raw) {
   CAT = JSON.parse(new TextDecoder().decode(await open(KEY, buf)));
   document.getElementById("lock").style.display = "none";
   document.getElementById("lib").style.display = "block";
-  render("t");
+  render("o");
 }
 
 document.getElementById("f").addEventListener("submit", async (e) => {
