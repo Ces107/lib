@@ -168,7 +168,7 @@ function row(x) {
   return `<div class="it${READ.has(x.c) ? " read" : ""}" data-c="${x.c}">
     <button class="mk" aria-label="Leído"></button>
     <div class="cd">${x.c}</div>
-    <div><a class="ti" href="#${x.c}">${esc(x.o)}</a>
+    <div><a class="ti" href="pdfjs/web/viewer.html?c=${x.c}" target="_blank">${esc(x.o)}</a>
       <div class="au">${esc(x.a)} <em>· ${esc(x.y)}</em></div>
       <div class="rd">${esc(x.l)}</div></div>
     <div class="dl">${mb(x.b)}<button class="get" aria-label="Descargar">${ICON}</button></div>
@@ -226,12 +226,6 @@ document.getElementById("list").addEventListener("click", async (e) => {
     const a = document.createElement("a"); a.href = url; a.download = x.n; a.click();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
     return;
-  }
-  if (e.target.closest(".ti")) {
-    e.preventDefault();
-    const w = window.open("", "_blank");
-    const url = await fetchPdf(c, bar);
-    if (w) w.location.href = url; else location.href = url;
   }
 });
 
