@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Biblioteca</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chivo:wght@400;600&family=Unbounded:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* Karel Martens (overprinted tiles) · Manises cobalt #1f4e9c + iron-gall ink #3b2f2a on white, read mark #7d8f5a
+   · Unbounded + Chivo · idea: the library's own shape, one tile per text, one row per theme (the hundreds digit)
+   · picture: a glazed-tile border that fills in as you read */
+:root { --ink:#3b2f2a; --co:#1f4e9c; --gr:#7d8f5a; --soft:#8a817c; --line:#e6e1dc; }
+* { box-sizing:border-box; }
+html,body { margin:0; background:#fff; color:var(--ink); font:16px/1.45 Chivo, system-ui, sans-serif; }
+a { color:inherit; }
+button { font:inherit; color:inherit; background:none; border:0; padding:0; cursor:pointer; }
+
+/* tiles */
+.wall { display:grid; gap:5px; }
+.wall .r { display:flex; gap:5px; align-items:center; }
+.wall .r b { font:500 11px Unbounded, sans-serif; color:var(--soft); width:3em; }
+.t { width:14px; height:14px; border:1.5px solid var(--co); border-radius:2px; position:relative; }
+.t.on { background:var(--co); }
+.t.on::after { content:""; position:absolute; inset:2px -3px -3px 2px; background:var(--gr); mix-blend-mode:multiply; opacity:.55; border-radius:2px; }
+
+/* lock */
+#lock { min-height:100vh; display:flex; flex-direction:column; justify-content:center; padding:8vh 9vw; gap:42px; }
+#lock form { display:flex; gap:10px; max-width:420px; }
+#lock input { flex:1; font:500 18px Unbounded, sans-serif; letter-spacing:.08em; padding:12px 14px; border:2px solid var(--ink); border-radius:4px; outline:none; }
+#lock input:focus { border-color:var(--co); }
+#lock input.bad { border-color:#b3261e; animation:no .3s; }
+@keyframes no { 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)} }
+#lock button { width:52px; border-radius:4px; background:var(--co); color:#fff; font:700 20px Unbounded, sans-serif; }
+#lock button[disabled] { opacity:.4; }
+
+/* library */
+#lib { display:none; padding:40px 9vw 90px 9vw; max-width:1180px; }
+header { display:flex; align-items:flex-end; justify-content:space-between; gap:24px; flex-wrap:wrap; margin-bottom:34px; }
+h1 { font:700 28px Unbounded, sans-serif; margin:0; letter-spacing:-.01em; }
+h1 small { display:block; font:500 12px Unbounded, sans-serif; color:var(--soft); margin-top:6px; letter-spacing:.02em; }
+nav { display:flex; gap:4px; }
+nav button { padding:8px 14px; border-radius:4px; border:1.5px solid var(--line); font-weight:600; font-size:14px; }
+nav button.on { border-color:var(--co); background:var(--co); color:#fff; }
+#out { border:0; margin-left:10px; font-size:13px; color:var(--soft); text-decoration:underline; }
+
+section { margin-top:46px; }
+h2 { font:500 15px Unbounded, sans-serif; margin:0 0 4px; display:flex; gap:12px; align-items:baseline; }
+h2 span { color:var(--co); }
+.band { display:flex; gap:4px; margin:10px 0 6px; flex-wrap:wrap; }
+.band .t { width:10px; height:10px; border-width:1.2px; }
+
+.it { display:grid; grid-template-columns:28px 56px 1fr auto; gap:4px 12px; align-items:start; padding:14px 0; border-top:1px solid var(--line); position:relative; }
+.mk { width:18px; height:18px; margin-top:3px; border:1.5px solid var(--co); border-radius:3px; }
+.it.read .mk { background:var(--co); box-shadow:3px 3px 0 var(--gr); }
+.it.read .ti { color:var(--soft); }
+.cd { font:700 17px Unbounded, sans-serif; color:var(--co); line-height:1.4; }
+.ti { font-weight:600; text-decoration:none; }
+.ti:hover { color:var(--co); text-decoration:underline; }
+.au { font-size:14px; }
+.au em { font-style:normal; color:var(--soft); }
+.rd { font-size:13px; color:var(--soft); margin-top:3px; }
+.dl { font-size:12px; color:var(--soft); white-space:nowrap; padding-top:3px; display:flex; gap:10px; align-items:center; }
+.dl button { width:30px; height:30px; border:1.5px solid var(--line); border-radius:4px; display:grid; place-items:center; }
+.dl button:hover { border-color:var(--co); }
+.dl svg { width:14px; height:14px; stroke:var(--co); fill:none; stroke-width:2; }
+.bar { position:absolute; left:0; bottom:-1px; height:3px; background:var(--co); width:0; transition:width .15s; }
+
+@media (max-width:640px) {
+  #lib { padding:28px 20px 70px; }
+  .it { grid-template-columns:24px 44px 1fr; }
+  .dl { grid-column:3; padding-top:6px; }
+  .cd { font-size:14px; }
+  h1 { font-size:22px; }
+}
+</style>
+</head>
+<body>
+
+<div id="lock">
+  <div class="wall" id="wall"></div>
+  <form id="f" autocomplete="off">
+    <input id="pw" type="password" placeholder="Contraseña" aria-label="Contraseña" autofocus>
+    <button id="go" aria-label="Entrar">→</button>
+  </form>
+</div>
+
+<div id="lib">
+  <header>
+    <h1>Biblioteca del Puerto<small id="count"></small></h1>
+    <nav>
+      <button data-v="t" class="on">Temas</button>
+      <button data-v="o">Orden de lectura</button>
+      <button id="out">salir</button>
+    </nav>
+  </header>
+  <main id="list"></main>
+</div>
+
+<script>
+// Wall on the lock screen: one row per theme, one tile per text (counts of the catalogue).
+const SHAPE = [["1",9],["2",10],["3",8],["4",3],["5",13],["6",7],["7",10],["8",9],["9",7]];
+const wall = document.getElementById("wall");
+for (const [d, n] of SHAPE) {
+  const r = document.createElement("div"); r.className = "r";
+  r.innerHTML = `<b>${d}00</b>` + '<i class="t"></i>'.repeat(n);
+  wall.append(r);
+}
+
+const S = crypto.subtle;
+const ub = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const bu = (u) => btoa(String.fromCharCode(...u));
+let KEY = null, CAT = null;
+const READ = new Set(JSON.parse(localStorage.getItem("read") || "[]"));
+
+async function open(key, buf) {
+  const u = new Uint8Array(buf);
+  return S.decrypt({ name: "AES-GCM", iv: u.slice(0, 12) }, key, u.slice(12));
+}
+
+async function getKey(pw) {
+  const kj = await (await fetch("k.json", { cache: "no-store" })).json();
+  const base = await S.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveKey"]);
+  for (const w of kj.k) {
+    const kek = await S.deriveKey({ name: "PBKDF2", salt: ub(w.s), iterations: kj.i, hash: "SHA-256" },
+      base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+    try { return new Uint8Array(await open(kek, ub(w.c))); } catch (e) {}
+  }
+  return null;
+}
+
+async function start(raw) {
+  KEY = await S.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);
+  const buf = await (await fetch("i.bin", { cache: "no-store" })).arrayBuffer();
+  CAT = JSON.parse(new TextDecoder().decode(await open(KEY, buf)));
+  document.getElementById("lock").style.display = "none";
+  document.getElementById("lib").style.display = "block";
+  render("t");
+}
+
+document.getElementById("f").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const pw = document.getElementById("pw"), go = document.getElementById("go");
+  go.disabled = true;
+  const tiles = [...wall.querySelectorAll(".t")];
+  let i = 0; const tick = setInterval(() => tiles[i++ % tiles.length].classList.toggle("on"), 12);
+  const raw = await getKey(pw.value);
+  clearInterval(tick); tiles.forEach((t) => t.classList.remove("on"));
+  go.disabled = false;
+  if (!raw) { pw.classList.remove("bad"); void pw.offsetWidth; pw.classList.add("bad"); pw.select(); return; }
+  localStorage.setItem("k", bu(raw));
+  try { await start(raw); } catch (err) { localStorage.removeItem("k"); pw.classList.add("bad"); }
+});
+
+document.getElementById("out").onclick = () => { localStorage.removeItem("k"); location.reload(); };
+document.querySelectorAll("nav button[data-v]").forEach((b) => b.onclick = () => {
+  document.querySelectorAll("nav button[data-v]").forEach((x) => x.classList.toggle("on", x === b));
+  render(b.dataset.v);
+});
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const mb = (b) => (b / 1048576).toFixed(b < 1048576 ? 2 : 1).replace(".", ",") + " MB";
+const ICON = '<svg viewBox="0 0 16 16"><path d="M8 2v9M4 7l4 4 4-4M2 14h12"/></svg>';
+
+function row(x) {
+  return `<div class="it${READ.has(x.c) ? " read" : ""}" data-c="${x.c}">
+    <button class="mk" aria-label="Leído"></button>
+    <div class="cd">${x.c}</div>
+    <div><a class="ti" href="#${x.c}">${esc(x.o)}</a>
+      <div class="au">${esc(x.a)} <em>· ${esc(x.y)}</em></div>
+      <div class="rd">${esc(x.l)}</div></div>
+    <div class="dl">${mb(x.b)}<button class="get" aria-label="Descargar">${ICON}</button></div>
+    <i class="bar"></i></div>`;
+}
+
+function band(items) {
+  return `<div class="band">${items.map((x) => `<i class="t${READ.has(x.c) ? " on" : ""}"></i>`).join("")}</div>`;
+}
+
+function render(v) {
+  const by = Object.fromEntries(CAT.items.map((x) => [x.c, x]));
+  let groups;
+  if (v === "t") {
+    groups = CAT.themes.map((t) => ({ k: t.id, name: t.name, items: CAT.items.filter((x) => x.t === t.id) }));
+  } else {
+    const used = new Set();
+    groups = CAT.stages.map((s, i) => {
+      s.codes.forEach((c) => used.add(c));
+      return { k: String(i + 1), name: s.name, items: s.codes.map((c) => by[c]).filter(Boolean) };
+    });
+    groups.push({ k: "·", name: "Cuando surja el asunto", items: CAT.items.filter((x) => !used.has(x.c)) });
+  }
+  document.getElementById("count").textContent = `${CAT.items.length} textos · ${READ.size} leídos`;
+  document.getElementById("list").innerHTML = groups.map((g) =>
+    `<section><h2><span>${esc(g.k)}</span>${esc(g.name)}</h2>${band(g.items)}${g.items.map(row).join("")}</section>`).join("");
+}
+
+async function fetchPdf(c, bar) {
+  const res = await fetch(`f/${c}.bin`);
+  const total = Number(res.headers.get("content-length")) || 0;
+  const rd = res.body.getReader(); const parts = []; let got = 0;
+  for (;;) {
+    const { done, value } = await rd.read(); if (done) break;
+    parts.push(value); got += value.length;
+    if (total) bar.style.width = Math.min(100, got / total * 100) + "%";
+  }
+  const buf = new Uint8Array(got); let o = 0; for (const p of parts) { buf.set(p, o); o += p.length; }
+  const pdf = await open(KEY, buf);
+  bar.style.width = "0";
+  return URL.createObjectURL(new Blob([pdf], { type: "application/pdf" }));
+}
+
+document.getElementById("list").addEventListener("click", async (e) => {
+  const it = e.target.closest(".it"); if (!it) return;
+  const c = it.dataset.c, x = CAT.items.find((y) => y.c === c), bar = it.querySelector(".bar");
+  if (e.target.closest(".mk")) {
+    READ.has(c) ? READ.delete(c) : READ.add(c);
+    localStorage.setItem("read", JSON.stringify([...READ]));
+    render(document.querySelector("nav button.on").dataset.v);
+    return;
+  }
+  if (e.target.closest(".get")) {
+    const url = await fetchPdf(c, bar);
+    const a = document.createElement("a"); a.href = url; a.download = x.n; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    return;
+  }
+  if (e.target.closest(".ti")) {
+    e.preventDefault();
+    const w = window.open("", "_blank");
+    const url = await fetchPdf(c, bar);
+    if (w) w.location.href = url; else location.href = url;
+  }
+});
+
+const saved = localStorage.getItem("k");
+if (saved) start(ub(saved)).catch(() => localStorage.removeItem("k"));
+</script>
+</body>
+</html>
