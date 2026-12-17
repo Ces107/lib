@@ -20,3 +20,5 @@ Wall calendar: better drawn on a CanvasTexture plane (Spanish month, crosses). T
 Window photos: `../window/<season>-<time>[-rain|-snow].jpg`, 1280×1024, about 0.15–0.5 MB each: spring/summer/autumn × day/dusk/night, winter-day, winter-dusk, winter-night-snow, winter-day-snow, spring-day-rain, autumn-day-rain. The rain photos are only overcast and desaturated, so add the drops on the glass in the shader. autumn-night is a day photo graded to night.
 
 Fonts: `../fonts/*.woff2`: IM Fell English 400 and italic, Cormorant Garamond 500/700/500 italic, Libre Caslon Text 400/700, Libre Caslon Display 400 (Latin subset).
+
+`models/typewriter.glb` (300 KB, CGTrader 1940s typewriter, PBR) stands on the side table (feat/things3d.js, tap = feat/type.js). `models/pigeon.glb` (17 KB, CGTrader low-poly pigeon) sits on the window sill (tap = side table, feat/mail.js).

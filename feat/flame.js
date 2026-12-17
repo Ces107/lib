@@ -27,11 +27,11 @@ export default function init(api) {
     setTimeout(scan, 3000); setTimeout(scan, 8000);
 
     // ---------- dust motes in the window light ----------
-    const N = 220, pos = new Float32Array(N * 3), vel = new Float32Array(N * 3);
+    const N = 140, pos = new Float32Array(N * 3), vel = new Float32Array(N * 3);
     const cv = document.createElement("canvas"); cv.width = cv.height = 32;
     { const c = cv.getContext("2d"), g = c.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, "rgba(255,245,220,1)"); g.addColorStop(1, "rgba(255,245,220,0)"); c.fillStyle = g; c.fillRect(0, 0, 32, 32); }
     const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-    const dust = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.012, map: new THREE.CanvasTexture(cv), transparent: true, opacity: 0.5,
+    const dust = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.012, map: new THREE.CanvasTexture(cv), transparent: true, opacity: 0.3,
       depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true }));
     dust.frustumCulled = false; scene.add(dust);
     // a slanted shaft from the window hole into the room (window anchor: left wall, facing +x)
