@@ -19,7 +19,7 @@ export default async function init(api) {
 
   const small = Math.min(innerWidth, innerHeight) < 600;
   const renderer = new THREE.WebGLRenderer({ antialias: !small || devicePixelRatio < 2, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, small ? 1 : 1.5));
   renderer.setSize(innerWidth, innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -342,8 +342,8 @@ export default async function init(api) {
       o.traverse((m) => { m.userData.station = "desk"; m.userData.desk = true; });
     }),
     loadGLTF(A + "models/dining_chair_02.glb").then((o) => {
-      place(o, { x: DESK.x + 0.72, z: DESK.z + 0.75, h: 0.97, ry: Math.PI + 0.9 }); scene.add(o);
-      blob(DESK.x + 0.72, 0, DESK.z + 0.75, 0.7, 0.7, 0.75); addObstacle(o);
+      place(o, { x: DESK.x - 0.05, z: DESK.z + 0.42, h: 0.97, ry: Math.PI + 0.12 }); scene.add(o);   // pushed in under the desk, out of the way
+      blob(DESK.x - 0.05, 0, DESK.z + 0.42, 0.6, 0.6, 0.75); addObstacle(o);
       o.traverse((m) => { m.userData.station = "desk"; });
     }),
     loadGLTF(A + "models/side_table_01.glb").then((o) => {
@@ -417,10 +417,10 @@ export default async function init(api) {
     const r = Math.max(h / 2 / tv, w / 2 / (tv * a)) * 1.06;
     return { target: target.clone(), theta, phi, r };
   }
-  const EYE = 1.6, CENTRE = { x: 0, z: (BZ + FZ) / 2 + 0.2, yaw: 0.18, pitch: -0.1 };
+  const EYE = 1.6, CENTRE = { x: 0, z: FZ - 0.7, yaw: 0, pitch: -0.12 }   // back of the room: nothing stands between you and the room;
   const ME = { ...CENTRE, eye: EYE, fov: innerWidth < innerHeight ? 72 : 60 };
   const ROOMR = 0.28;   // the body's radius for collisions
-  (() => { const v = api.keep("view3d", null); if (v && [v.x, v.z, v.yaw, v.pitch, v.fov, v.eye].every(isFinite)) Object.assign(ME, v); })();
+  (() => { const v = api.keep("view3d2", null); if (v && [v.x, v.z, v.yaw, v.pitch, v.fov, v.eye].every(isFinite)) Object.assign(ME, v); })();
   if (matchMedia("(pointer:coarse)").matches) Object.assign(ME, { x: CENTRE.x, z: CENTRE.z, eye: EYE });
   function setFov() { camera.fov = ME.fov; camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
   setFov();
@@ -449,7 +449,7 @@ export default async function init(api) {
     return [THREE.MathUtils.clamp(x, -RX + ROOMR, RX - ROOMR), THREE.MathUtils.clamp(z, BZ + ROOMR, FZ - ROOMR)];
   }
   let saveT = 0;
-  const saveView = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem("view3d", JSON.stringify(ME)); } catch (e) { /* full */ } }, 400); };
+  const saveView = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem("view3d2", JSON.stringify(ME)); } catch (e) { /* full */ } }, 400); };
   const tmp = new THREE.Vector3(), camDir = new THREE.Vector3();
   function applyCam() {
     camera.position.set(ME.x, ME.eye, ME.z);
@@ -541,14 +541,14 @@ export default async function init(api) {
     if (flying || anim || FRAME.size) raf = requestAnimationFrame(loop);
   }
   // adaptive resolution: slow frames drop the pixel ratio (down to 0.75), quick ones raise it back to the cap
-  const PRMAX = Math.min(devicePixelRatio || 1, 1.5);
+  const PRMAX = Math.min(devicePixelRatio || 1, small ? 1 : 1.5);
   let PR = PRMAX, slow = 0, quick = 0, lastF = 0;
   function adapt(cost, now) {
     const gap = lastF ? now - lastF : 16; lastF = now;
     const ms = Math.max(cost, gap > 60 ? 0 : gap);      // a frame after an idle pause says nothing
-    if (ms > 22) { slow++; quick = 0; } else if (ms < 12) { quick++; slow = 0; } else { slow = quick = 0; }
+    if (ms > 20) { slow++; quick = 0; } else if (ms < 12) { quick++; slow = 0; } else { slow = quick = 0; }
     let to = PR;
-    if (slow >= 8 && PR > 0.75) to = Math.max(0.75, PR - 0.25);
+    if (slow >= 4 && PR > 0.6) to = Math.max(0.6, PR - 0.2);
     if (quick >= 90 && PR < PRMAX) to = Math.min(PRMAX, PR + 0.25);
     if (to !== PR) { PR = to; slow = quick = 0; renderer.setPixelRatio(PR); renderer.setSize(innerWidth, innerHeight); dirty = true; }
   }
