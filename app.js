@@ -475,6 +475,8 @@ function build(startIdx) {
   });
   book.loadFromHTML(PAGES);
   pf = book;
+  block.style.position = "relative";
+  underMake(block);
   book.on("flip", (e) => { if (pf === book) onFlip(e.data); });
   book.on("changeState", (e) => { if (pf === book) FSTATE = e.data; });
   FSTATE = "read";
@@ -490,6 +492,7 @@ function onFlip(idx) {
   store();
   decorate(idx);
   pump();
+  underUpdate();
   emit("flip", { idx, x });
 }
 
@@ -561,37 +564,80 @@ function paperize(c, src, x, n) {
   g.globalAlpha = 1; g.globalCompositeOperation = "source-over";
 }
 
+// render PDF page n onto canvas c as aged paper; returns the PDF.js page, or null if the book changed
+async function renderPage(c, n, tok) {
+  const page = await doc.getPage(n);
+  if (tok !== TOK) return null;
+  const v1 = page.getViewport({ scale: 1 });
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const vp = page.getViewport({ scale: Math.min(G.pw / v1.width, G.ph / v1.height) * dpr });
+  const off = document.createElement("canvas");
+  off.width = Math.ceil(vp.width); off.height = Math.ceil(vp.height);
+  await page.render({ canvas: off, viewport: vp }).promise;
+  if (tok !== TOK) { off.width = 0; return null; }
+  c.width = off.width; c.height = off.height;
+  paperize(c, off, READING, n);
+  off.width = 0;
+  return page;
+}
+
 async function draw(p, tok) {
-  let n = Number(p.dataset.pdf);
-  if (p.classList.contains("torn")) {
-    // a torn page shows, through the gap, the page that lies under it: the next one on the same side of the
-    // spread (two on in a spread, one on in single-page view), skipping pages torn too
-    const torn = tornPages(READING.c), step = !G.land ? 1 : n % 2 ? 2 : -2;
-    do n += step; while (torn.has(n));
-    if (n < 1 || n > N) { p._done = true; return; }
-  }
+  if (p.classList.contains("torn")) { p._done = true; return; }   // only the stub at the spine is left
+  const n = Number(p.dataset.pdf);
   try {
-    const page = await doc.getPage(n);
-    if (tok !== TOK) return;
-    const v1 = page.getViewport({ scale: 1 });
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const vp = page.getViewport({ scale: Math.min(G.pw / v1.width, G.ph / v1.height) * dpr });
-    const off = document.createElement("canvas");
-    off.width = Math.ceil(vp.width); off.height = Math.ceil(vp.height);
-    await page.render({ canvas: off, viewport: vp }).promise;
-    if (tok !== TOK) { off.width = 0; return; }
-    const c = p.querySelector("canvas");
-    c.width = off.width; c.height = off.height;
-    paperize(c, off, READING, n);
-    off.width = 0;
+    const page = await renderPage(p.querySelector("canvas"), n, tok);
+    if (!page) return;
     p._done = true;
-    if (p.classList.contains("torn")) return;
     emit("drawn", { el: p, n, page, x: READING });
     return;
   } catch (err) {
     if (tok === TOK) console.error(err);
   }
   p._done = true;
+}
+
+// ---------- what shows through a torn sheet ----------
+// The flip engine only builds the spread on screen, so under a torn (transparent) sheet there would be nothing.
+// Two still layers lie under the book, one per half. Each shows the first whole page further into the book on
+// its side: right = the next untorn right-hand page, left = the previous untorn left-hand page (single-page
+// view: the next untorn page). Whole pages on top cover them completely; they never move when a page turns.
+let UND = null;
+function underMake(block) {
+  UND = {};
+  for (const s of G.land ? ["l", "r"] : ["r"]) {
+    const el = document.createElement("div");
+    el.className = "und und-" + s;
+    Object.assign(el.style, { left: (G.land && s === "r" ? G.pw : 0) + "px", top: "0px", width: G.pw + "px", height: G.ph + "px" });
+    el.style.setProperty("--marble", block.style.getPropertyValue("--marble"));
+    el.style.setProperty("--paper", block.style.getPropertyValue("--paper"));
+    el.innerHTML = "<canvas></canvas>";
+    box.insertBefore(el, block);
+    UND[s] = { el, n: -1 };
+  }
+}
+function underTarget(s) {
+  const x = READING; if (!x || !pf || !N) return null;
+  const torn = tornPages(x.c); if (!torn.size) return null;
+  const idx = pf.getCurrentPageIndex();
+  if (idx <= 0 || idx >= PAGES.length - 1) return null;   // closed, front or back: only the cover shows
+  let n, step;
+  if (!G.land) { n = idx; step = 1; } else if (s === "r") { n = idx + 2; step = 2; } else { n = idx - 3; step = -2; }
+  while (torn.has(n)) n += step;
+  return n >= 1 && n <= N ? n : 0;   // 0 = past the last page: the endpaper inside the cover
+}
+async function underUpdate() {
+  if (!UND) return;
+  const tok = TOK;
+  for (const s of Object.keys(UND)) {
+    const u = UND[s], n = underTarget(s);
+    if (n === null) { u.el.style.display = "none"; continue; }
+    u.el.style.display = "block";
+    u.el.classList.toggle("uep", n === 0);
+    if (n === 0 || n === u.n) { u.n = n; continue; }
+    u.n = n;
+    try { await renderPage(u.el.querySelector("canvas"), n, tok); } catch (e) { console.warn(e); }
+    if (tok !== TOK) return;
+  }
 }
 
 async function pump() {
@@ -738,7 +784,19 @@ function saveTorn() {
     try { put(); } catch (e2) { console.error(e2); }
   }
 }
-const tornPages = (c) => new Set(TORN.filter((t) => (t.k || "page") === "page" && t.c === c).map((t) => t.p));
+// A sheet = an odd page (front, right-hand) and the even page after it (its back). Tearing one tears both.
+const otherSide = (n) => (n % 2 ? n + 1 : n - 1);
+const pagesOf = (c) => (BY[c] && BY[c].p ? BY[c].p[0] : 0);
+const sideOk = (c, n) => n >= 1 && (!pagesOf(c) || n <= pagesOf(c));
+const tornPages = (c) => {
+  const s = new Set();
+  for (const t of TORN) if ((t.k || "page") === "page" && t.c === c) { s.add(t.p); if (sideOk(c, otherSide(t.p))) s.add(otherSide(t.p)); }
+  return s;
+};
+// the face of a loose sheet that is up on the table, and its torn edge (front pages tear on the left)
+const faceOf = (t) => (t.fl && sideOk(t.c, otherSide(t.p)) ? otherSide(t.p) : t.p);
+const thumbOf = (t) => (faceOf(t) === t.p ? t.th : t.tb);
+const tornEdge = (n) => (n % 2 ? "l" : "r");
 const sideEl = $("#side"), stable = $("#stable"), bin = $("#bin"), stapler = $("#stapler");
 let SIDE = false;
 const STP = (() => { const v = keep("stp", null); return v && isFinite(v.x) && isFinite(v.y) ? v : { x: 62, y: 72 }; })();
@@ -760,7 +818,7 @@ function ragged(side, seed, depth) {
   return side === "l" ? `polygon(${pts.join(",")}, 100% 100%, 100% 0%)` : `polygon(0% 0%, ${pts.join(",")}, 0% 100%)`;
 }
 root.setProperty("--stub-r", ragged("r", 7, 55));
-root.setProperty("--stub-l", ragged("l", 11, 55));
+root.setProperty("--stub-l", ragged("l", 7, 55));   // same seed: the back of the stub mirrors its front
 
 // sounds, made on the spot
 let AC = null;
@@ -888,14 +946,14 @@ function tear(idx, dir) {
   const src = page.querySelector("canvas");
   const k = Math.min(1.5, window.devicePixelRatio || 1);
   const big = snapshot(src, Math.round(rect.w * k), Math.round(rect.h * k));
-  const id = newId();
-  addItem({
-    id, k: "page", c: x.c, p: Number(page.dataset.pdf), side,
-    th: src && src.width ? snapshot(src, 240, Math.round(240 * rect.h / rect.w)).toDataURL("image/jpeg", 0.72) : null,
-  });
+  const id = newId(), n = Number(page.dataset.pdf), o = otherSide(n);
+  const back = o >= 1 && o <= N ? PAGES.find((q) => q.dataset.pdf === String(o)) : null;
+  const bsrc = back && back._done && !back.classList.contains("torn") ? back.querySelector("canvas") : null;
+  const thumb = (c) => (c && c.width ? snapshot(c, 240, Math.round(240 * rect.h / rect.w)).toDataURL("image/jpeg", 0.72) : null);
+  addItem({ id, k: "page", c: x.c, p: n, side: tornEdge(n), th: thumb(src), tb: thumb(bsrc) });
   page.classList.add("torn");
-  PAGES.forEach((q) => { if (q.classList.contains("torn")) q._done = false; });   // gaps above it now see further down
-  setTimeout(pump, 400);
+  if (back) back.classList.add("torn");
+  underUpdate();
   SFX.rip(); buzz([8, 30, 14]);
   emit("tear", { x, n: Number(page.dataset.pdf), el: page });
   const fly = document.createElement("div");
@@ -932,11 +990,25 @@ function flyToTable(node, rect, mid = []) {
 const KINDS = {
   page: {
     aspect: (t) => { const x = BY[t.c]; return x && x.p ? x.p[1] / x.p[2] : 0.707; },
-    html: (t) => `<div class="paper" data-id="${t.id}" style="aspect-ratio:${KINDS.page.aspect(t).toFixed(3)};clip-path:${ragged(t.side, hash(t.id), 5)};` +
-      `${t.th ? `background-image:url(${t.th})` : ""}"></div>`,
-    label: (t) => { const x = BY[t.c]; return x ? `${x.a}, «${x.o}», p. ${t.p}` : ""; },
+    html: (t) => `<div class="paper" data-id="${t.id}" style="aspect-ratio:${KINDS.page.aspect(t).toFixed(3)};clip-path:${ragged(tornEdge(faceOf(t)), hash(t.id), 5)};` +
+      `${thumbOf(t) ? `background-image:url(${thumbOf(t)})` : ""}"></div>`,
+    label: (t) => {
+      const x = BY[t.c], o = otherSide(t.p);
+      return x ? `${x.a}, «${x.o}», p. ${sideOk(t.c, o) ? `${Math.min(t.p, o)}-${Math.max(t.p, o)}` : t.p}` : "";
+    },
+    // a double tap turns the sheet over
+    tap: (t) => {
+      const now = performance.now(), last = TAPT.get(t.id) || 0;
+      if (now - last > 380) { TAPT.set(t.id, now); return; }
+      TAPT.delete(t.id);
+      if (!sideOk(t.c, otherSide(t.p))) return;
+      t.fl = !t.fl; saveTorn(); renderItems(); fillThumbs();
+      const el = stable.querySelector(`.paper[data-id="${t.id}"]`);
+      if (el) el.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], { duration: 260, easing: "cubic-bezier(.3,.7,.3,1)" });
+    },
   },
 };
+const TAPT = new Map();
 const kindOf = (t) => KINDS[(t && t.k) || "page"] || null;
 const AWAY = new Set();
 const TARGETS = [];
@@ -1211,12 +1283,16 @@ async function makePdf(ids, o) {
       docs.set(t.c, d);
     }
     const d = docs.get(t.c);
+    const os = otherSide(t.p), sides = sideOk(t.c, os) ? [Math.min(t.p, os), Math.max(t.p, os)] : [t.p];
+    for (const n of sides) {
+    if (n !== t.p && d && n > d.getPageCount()) continue;
     let ok = false;
-    if (d && t.p <= d.getPageCount()) {
-      try { const [pg] = await out.copyPages(d, [t.p - 1]); out.addPage(pg); ok = true; } catch (e) { console.warn(e); }
+    if (d && n <= d.getPageCount()) {
+      try { const [pg] = await out.copyPages(d, [n - 1]); out.addPage(pg); ok = true; } catch (e) { console.warn(e); }
     }
     if (!ok) {
-      const pd = await pjsDoc(t.c), page = await pd.getPage(t.p);
+      let page;
+      try { page = await (await pjsDoc(t.c)).getPage(n); } catch (e) { if (n !== t.p) continue; throw e; }
       const v1 = page.getViewport({ scale: 1 }), vp = page.getViewport({ scale: 2 });
       const c = document.createElement("canvas"); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
       await page.render({ canvas: c, viewport: vp }).promise;
@@ -1225,7 +1301,8 @@ async function makePdf(ids, o) {
       out.addPage([v1.width, v1.height]).drawImage(img, { x: 0, y: 0, width: v1.width, height: v1.height });
     }
     const pg = out.getPage(out.getPageCount() - 1);
-    for (const h of PDFHOOK.page) await h({ out, page: pg, t, L });
+    for (const h of PDFHOOK.page) await h({ out, page: pg, t: n === t.p ? t : { ...t, p: n }, L });
+    }
   }
   if (out.getPageCount() === 0) throw new Error("no pages");
   if (ids.length > 1) {
@@ -1241,16 +1318,23 @@ async function makePdf(ids, o) {
 async function fillThumbs() {
   for (const t of [...TORN]) {
     if (!SIDE) return;
-    if (t.th || (t.k || "page") !== "page") continue;
-    try {
-      const pd = await pjsDoc(t.c), page = await pd.getPage(t.p);
-      const v1 = page.getViewport({ scale: 1 }), vp = page.getViewport({ scale: 240 / v1.width });
-      const c = document.createElement("canvas"); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
-      await page.render({ canvas: c, viewport: vp }).promise;
-      t.th = snapshot(c, 240, Math.round(240 * v1.height / v1.width)).toDataURL("image/jpeg", 0.72);
-      saveTorn();
-      if (t.th) stable.querySelectorAll(`.paper[data-id="${t.id}"]`).forEach((p) => { p.style.backgroundImage = `url(${t.th})`; });
-    } catch (e) { console.warn(e); }
+    if ((t.k || "page") !== "page") continue;
+    const o = otherSide(t.p), need = [];
+    if (!t.th) need.push(["th", t.p]);
+    if (!t.tb && sideOk(t.c, o)) need.push(["tb", o]);
+    for (const [key, n] of need) {
+      try {
+        const pd = await pjsDoc(t.c); if (n > pd.numPages) continue;
+        const page = await pd.getPage(n);
+        const v1 = page.getViewport({ scale: 1 }), vp = page.getViewport({ scale: 240 / v1.width });
+        const c = document.createElement("canvas"); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
+        await page.render({ canvas: c, viewport: vp }).promise;
+        t[key] = snapshot(c, 240, Math.round(240 * v1.height / v1.width)).toDataURL("image/jpeg", 0.72);
+        saveTorn();
+      } catch (e) { console.warn(e); }
+    }
+    const th = thumbOf(t);
+    if (th) stable.querySelectorAll(`.paper[data-id="${t.id}"]`).forEach((p) => { p.style.backgroundImage = `url(${th})`; });
   }
 }
 
