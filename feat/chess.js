@@ -46,7 +46,13 @@ import { Chess } from "../vendor/chess/chess.js";
 // the first move: aggression() of each of his own moves in the next ~10 plies, the nearer the more it weighs.
 // He accepts any move down to 5 pawns of material if its attack is bigger; 3 pawns of material cost him only
 // as much as one check, so he gives material away for attacks that are not there: a reckless ~1000 player.
-const DEPTH = 7, MULTIPV = 8, CONTEMPT = 100, TOL = 500, TOL_SLIP = 800, SLIP = 0.25, PER_CP = 120, PLIES = 10;
+// FINAL (owner, 17 Dec 2026, replaces the aggressive cat above): extremely strong and extremely POSITIONAL.
+// Stockfish searches deep (depth 12, cut at 6 s); he only considers moves within TOL = 45 cp of the best and,
+// among those, plays the one whose position is safest by caution(): every piece of his is gold and must survive.
+// He hardly captures (free, undefended pieces only), avoids trades, never leaves a piece attacked by something
+// cheaper or undefended, likes his pieces defended and tucked behind his pawns. Score still counts a lot
+// (PER_CP 25), so he stays a strong player who squeezes slowly. aggression() and initiative() are unused now.
+const DEPTH = 12, MULTIPV = 6, CONTEMPT = 40, TOL = 45, PER_CP = 25, PLIES = 10;
 const MATE = 100000;
 const VAL = { p: 1, n: 3, b: 3.2, r: 5, q: 9, k: 0 };
 const FILES = "abcdefgh";
@@ -143,6 +149,38 @@ export function initiative(g, pv) {
   return sum;
 }
 
+// How safe and solid the position is after move m, for the side making it (higher = more careful).
+export function caution(g, m) {
+  const me = m.color, them = me === "w" ? "b" : "w";
+  let freeTake = false;
+  if (m.captured) freeTake = g.attackers(m.to, them).length === 0;   // nobody defends what he takes
+  g.move({ from: m.from, to: m.to, promotion: m.promotion });
+  try {
+    if (g.isCheckmate()) return 1000;
+    let a = 0;
+    if (g.isDraw() || g.isStalemate()) a -= 5;
+    if (m.captured) a += freeTake ? 0.6 : -2 - (m.captured === "q" ? 2 : 0);
+    for (const row of g.board()) for (const c of row) {
+      if (!c || c.color !== me || c.type === "k") continue;
+      const att = g.attackers(c.square, them), def = g.attackers(c.square, me).length;
+      if (att.length) {
+        const cheapest = Math.min(...att.map((s) => VAL[(g.get(s) || {}).type] ?? 99));
+        if (!def) a -= 3 * VAL[c.type];
+        else if (cheapest < VAL[c.type]) a -= 2 * (VAL[c.type] - cheapest);
+        else a -= 0.4;
+      }
+      if (def) a += 0.15;
+      if (c.type !== "p") {
+        const f = fi(c.square), r = ri(c.square), step = me === "w" ? 1 : -1;
+        for (let k = 1; k <= 2; k++) { const rr = r + k * step; if (rr < 0 || rr > 7) break; const q = g.get(FILES[f] + (rr + 1)); if (q && q.type === "p" && q.color === me) { a += 0.25; break; } }
+      }
+    }
+    return a;
+  } finally {
+    g.undo();
+  }
+}
+
 // lines: [{uci, score, pv}] from the side to move's point of view (centipawns, mate = +-(MATE - n)).
 export function pickMove(g, lines, rnd = Math.random) {
   const legal = g.moves({ verbose: true });
@@ -159,19 +197,14 @@ export function pickMove(g, lines, rnd = Math.random) {
   const best = L[0].score;
   if (best >= MATE - 500 || best <= -MATE + 500) return { ...L[0], best };
   for (const l of L) {
-    l.a = aggression(g, l.m);
+    l.a = caution(g, l.m);
     if (l.a >= 900) return { ...l, best };
   }
-  const slip = rnd() < SLIP;
-  const cands = L.filter((l) => l.score >= best - TOL || (slip && l.a >= 3 && l.score >= best - TOL_SLIP));
+  const cands = L.filter((l) => l.score >= best - TOL);
   let pick = null, top = -Infinity;
   for (const l of cands) {
-    const v = initiative(g, l.pv) + (l.score - best) / PER_CP + (rnd() - 0.5) * 0.6;
+    const v = l.a + (l.score - best) / PER_CP + (rnd() - 0.5) * 0.2;
     if (v > top) { top = v; pick = l; }
-  }
-  if (pick.a < -20) {
-    const alt = L.filter((l) => l.a > -20 && l.score >= -300);
-    if (alt.length) pick = alt[0];
   }
   return { ...pick, best };
 }
