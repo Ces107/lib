@@ -26,4 +26,6 @@ Only the colour/albedo map was used; each file was resized, recoloured or filter
 - 3d/computer.glb ("Computer 90s" by Charlie, screen given UVs): https://poly.pizza/m/Bw55oYsbp8, CC-BY 3.0
 - 3d/candle.glb (Brass Candleholders, holder 01): https://polyhaven.com/a/brass_candleholders, CC0
 - window/*.jpg: crops of Poly Haven HDRI tonemapped photos (https://polyhaven.com/a/<id>), CC0: horn-koppe_spring, sunset_meadow_path, kloppenheim_02, evening_meadow, meadow, kloppenheim_07, autumn_hill_view, autumn_forest_04, dark_autumn_forest (night-graded), autumn_road, snowy_hillside, stierberg_sunrise, night_bridge, snowy_forest_path_01
+- 3d/cat.glb (domestic-shorthair-tuxedo, scaled ×0.6): https://github.com/series-ai/jam-ready-assets/tree/main/run-facet-fauna-cats (free game-jam assets; the repo declares no explicit licence)
+- 3d/props/*.glb: Poly Haven, CC0: chess_set, magnifying_glass_01, mantel_clock_01, round_spectacles, stationery_supplies, tea_set_01, vintage_stapler, fancy_picture_frame_01 (https://polyhaven.com/a/<name>)
 - fonts/*.woff2: IM Fell English (Igino Marini), Cormorant Garamond, Libre Caslon Text/Display; Google Fonts via Fontsource, SIL OFL 1.1
