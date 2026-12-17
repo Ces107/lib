@@ -166,7 +166,21 @@ export default function init(api) {
     const d = api.doc; if (!d || n < 1 || n > api.N) return null;
     const p = await d.getPage(n);
     const tc = await p.getTextContent();
-    return tc.items.map((i) => i.str + (i.hasEOL ? " " : "")).join("").replace(/-\s+(?=[a-záéíóúñ])/g, "").replace(/\s+/g, " ").trim();
+    return speakable(tc.items.map((i) => i.str + (i.hasEOL ? " " : "")).join("").replace(/-\s+(?=[a-záéíóúñ])/g, "").replace(/\s+/g, " ").trim());
+  }
+  // What a voice must not read aloud: separator lines (____, ----, ****, ····), links, and loose symbols. Real
+  // punctuation stays only as pauses: dashes and bullets become commas, brackets and quotes go.
+  function speakable(t) {
+    return t
+      .replace(/(\d)\s*%/g, "$1 por ciento").replace(/\s&\s/g, " y ")
+      .replace(/https?:\/\/\S+|www\.\S+/gi, " ")
+      .replace(/([_\-=*~·•.…—–#+|\/\<>^`])\1{1,}/g, " ")
+      .replace(/(?:[_\-=*~·•…—–#+|]\s*){2,}/g, " ")
+      .replace(/\s[—–-]\s|[•·▪►◆■□●○]/g, ", ")
+      .replace(/[_*#|\/<>\[\]{}()^`~«»"“”‘’'§¶©®™°@&%$=+\\]/g, " ")
+      .replace(/\s*([,.;:!?¡¿])(?:\s*[,.;:])+/g, "$1")
+      .replace(/^[\s,.;:]+/, "")
+      .replace(/\s+/g, " ").trim();
   }
   function firstVisible() { return Math.max(1, api.curIdx() - 1); }
 
