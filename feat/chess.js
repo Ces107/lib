@@ -52,7 +52,8 @@ import { Chess } from "../vendor/chess/chess.js";
 // He hardly captures (free, undefended pieces only), avoids trades, never leaves a piece attacked by something
 // cheaper or undefended, likes his pieces defended and tucked behind his pawns. Score still counts a lot
 // (PER_CP 25), so he stays a strong player who squeezes slowly. aggression() and initiative() are unused now.
-const DEPTH = 12, MULTIPV = 6, CONTEMPT = 40, TOL = 45, PER_CP = 25, PLIES = 10;
+// Owner, same day: he considers moves up to 4 pawns worse than the best; keeping every piece alive comes first.
+const DEPTH = 12, MULTIPV = 8, CONTEMPT = 40, TOL = 400, PER_CP = 100, PLIES = 10;
 const MATE = 100000;
 const VAL = { p: 1, n: 3, b: 3.2, r: 5, q: 9, k: 0 };
 const FILES = "abcdefgh";
