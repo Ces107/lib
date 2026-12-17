@@ -1507,7 +1507,7 @@ const api = {
 window.LECTURAS = api;
 
 const VER = new URL(import.meta.url).search;
-const FEATS = ["mail", "window", "seasons", "cat", "wear", "pen", "notes", "lens", "cut", "type", "timer", "board", "drawer", "chess"];
+const FEATS = ["mail", "window", "seasons", "cat", "wear", "pen", "notes", "lens", "cut", "type", "timer", "board", "drawer", "chess", "books"];
 function loadFeatures() {
   for (const f of FEATS) {
     import(`./feat/${f}.js${VER}`).then((m) => {
