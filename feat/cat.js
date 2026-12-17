@@ -103,7 +103,7 @@ ${leg(36, false, "nb")}${leg(67, false, "nf")}
 
   // ---------- where things are (px inside #case) ----------
   const K = () => (api.small() ? 0.78 : 1);
-  const size = () => { const k = K(); return { w: Math.round(90 * k), h: Math.round(63 * k) }; };
+  const size = () => { const k = K(); return { w: Math.round(154 * k), h: Math.round(108 * k) }; };
   const shelves = () => [...caseEl.querySelectorAll(":scope > .shelf")];
   const floorY = (sh) => sh.offsetTop + sh.offsetHeight - 6;
   const bookX = (el) => { const row = el.parentElement, sh = row.parentElement; return sh.offsetLeft + row.offsetLeft + el.offsetLeft + el.offsetWidth / 2; };
@@ -430,6 +430,7 @@ ${leg(36, false, "nb")}${leg(67, false, "nf")}
     fly.style.left = r.left + "px"; fly.style.top = r.top + "px"; fly.style.transformOrigin = "50% 100%";
     document.body.append(fly);
     el.classList.add("out");
+    if (api.shelf.busy) api.shelf.busy(c, true);
     api.shelf.gap(el); MYGAP = el;
     const dx = m.left + m.width / 2 - (r.left + r.width / 2), dy = m.top + m.height * 0.55 - r.bottom;
     const dur = 700 + Math.sqrt(Math.max(0, dy)) * 22;
@@ -463,6 +464,7 @@ ${leg(36, false, "nb")}${leg(67, false, "nf")}
     const F = FALL;
     if (!F || api.READING || api.BUSY || api.SIDE) return;
     clearTimeout(F.t); FALL = null; MYGAP = null;
+    if (api.shelf.busy) api.shelf.busy(F.c, false);
     F.ob.remove();
     api.openBook(F.x, { page: F.page });
   }
@@ -474,6 +476,7 @@ ${leg(36, false, "nb")}${leg(67, false, "nf")}
       const ob = F.ob;
       if (anim) { ob.classList.add("bye"); setTimeout(() => ob.remove(), 420); } else ob.remove();
     }
+    if (api.shelf.busy) api.shelf.busy(F.c, false);
     const el = api.spineEl(F.c);
     if (el && !(api.READING && api.READING.c === F.c)) {
       el.classList.remove("out");
@@ -494,7 +497,7 @@ ${leg(36, false, "nb")}${leg(67, false, "nf")}
   api.ready(settle);
   api.on("open", ({ x }) => {
     if (FALL) {
-      if (x && x.c === FALL.c) { const F = FALL; FALL = null; MYGAP = null; clearTimeout(F.t); if (F.ob) F.ob.remove(); }
+      if (x && x.c === FALL.c) { const F = FALL; FALL = null; MYGAP = null; clearTimeout(F.t); if (F.ob) F.ob.remove(); if (api.shelf.busy) api.shelf.busy(F.c, false); }
       else putBack(false);
     }
     hide();

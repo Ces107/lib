@@ -1280,6 +1280,28 @@ function shelfSane() {
   document.querySelectorAll("body > .ghost").forEach((g) => g.remove());
 }
 caseEl.addEventListener("pointerdown", shelfSane, true);
+// Guard: every 2 s while the shelf is on screen, a book that is out of its place (and not being moved by the
+// shelf physics or a drag) goes back: no leftover tilt, offset or hidden state, whatever caused it.
+const FREE = new Set();   // books other code is moving on purpose right now (e.g. the cat's fall)
+setInterval(() => {
+  if (document.hidden || drag || READING || BUSY || SIDE || PHY.raf) return;
+  const leaning = new Set(PHY.list.map((b) => b.el));
+  for (const row of caseEl.querySelectorAll(".row")) {
+    const rr = row.getBoundingClientRect();
+    for (const b of row.children) {
+      if (!b.classList.contains("bk") || leaning.has(b) || FREE.has(b.dataset.c) || b.getAnimations().length) continue;
+      const r = b.getBoundingClientRect();
+      const off = r.left < rr.left - 3 || r.bottom > rr.bottom + 2 || r.bottom < rr.bottom - 16 || b.style.transform || b.style.translate || b.style.rotate;
+      const stray = !b.classList.contains("out") && (b.classList.contains("lean") || b.style.getPropertyValue("--pr"));
+      const lostOut = b.classList.contains("out") && !PHY.gapEl && !FREE.size;
+      if (off || stray || lostOut) {
+        b.classList.remove("lean", "ph", "out");
+        for (const p of ["--pr", "--ps", "--ly", "transform", "translate", "rotate"]) b.style.removeProperty(p);
+      }
+    }
+  }
+  document.querySelectorAll("body > .ghost").forEach((g) => g.remove());
+}, 2000);
 addEventListener("focus", shelfSane);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) shelfSane(); });
 function physGap(el, still) {
@@ -1374,7 +1396,7 @@ const api = {
   hide(id) { AWAY.add(id); if (SIDE) renderItems(); }, unhide(id) { AWAY.delete(id); if (SIDE) renderItems(); },
   target(t) { TARGETS.push(t); }, pdfHook: PDFHOOK, bump() { REV++; JOBS.clear(); }, prebuild, makePdf,
   label: (t) => { const K = kindOf(t); try { return K && K.label ? K.label(t) : ""; } catch (e) { return ""; } },
-  shelf: { gap: (el) => physGap(el), ungap: () => physUngap() },
+  shelf: { gap: (el) => physGap(el), ungap: () => physUngap(), busy: (c, on) => (on ? FREE.add(c) : FREE.delete(c)) },
   rooms: { room, desk, reader, box, side: sideEl, stable, mesa, mesaR, card },
 };
 window.LECTURAS = api;
