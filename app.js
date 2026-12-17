@@ -894,7 +894,8 @@ function tear(idx, dir) {
     th: src && src.width ? snapshot(src, 240, Math.round(240 * rect.h / rect.w)).toDataURL("image/jpeg", 0.72) : null,
   });
   page.classList.add("torn");
-  page._done = false; setTimeout(pump, 400);
+  PAGES.forEach((q) => { if (q.classList.contains("torn")) q._done = false; });   // gaps above it now see further down
+  setTimeout(pump, 400);
   SFX.rip(); buzz([8, 30, 14]);
   emit("tear", { x, n: Number(page.dataset.pdf), el: page });
   const fly = document.createElement("div");
