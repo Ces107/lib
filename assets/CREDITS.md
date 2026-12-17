@@ -29,3 +29,6 @@ Only the colour/albedo map was used; each file was resized, recoloured or filter
 - 3d/cat.glb (domestic-shorthair-tuxedo, scaled ×0.6): https://github.com/series-ai/jam-ready-assets/tree/main/run-facet-fauna-cats (free game-jam assets; the repo declares no explicit licence)
 - 3d/props/*.glb: Poly Haven, CC0: chess_set, magnifying_glass_01, mantel_clock_01, round_spectacles, stationery_supplies, tea_set_01, vintage_stapler, fancy_picture_frame_01 (https://polyhaven.com/a/<name>)
 - fonts/*.woff2: IM Fell English (Igino Marini), Cormorant Garamond, Libre Caslon Text/Display; Google Fonts via Fontsource, SIL OFL 1.1
+- 3d/models/chess_set.glb: https://polyhaven.com/a/chess_set, CC0
+- 3d/models/gallinera_table.glb: https://polyhaven.com/a/gallinera_table, CC0
+- 3d/models/xmas_tree.glb: "Christmas Tree" by Vice Cooper, https://poly.pizza/m/bmiq-VrAaCF, CC-BY 3.0

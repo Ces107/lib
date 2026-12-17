@@ -132,7 +132,16 @@ export default async function init(api) {
   floor.receiveShadow = true; room.add(floor);
   const wallG = (w, h) => worldUV(new THREE.PlaneGeometry(w, h), 1.4);
   const back = new THREE.Mesh(wallG(2 * RX, RH), wallM); back.position.set(0, RH / 2, BZ);
-  const left = new THREE.Mesh(wallG(FZ - BZ, RH), wallM); left.rotation.y = Math.PI / 2; left.position.set(-RX, RH / 2, (FZ + BZ) / 2);
+  // the left wall has a hole for the window (props3d.js builds the window in it)
+  const HOLE = { z: -0.55, y: 1.45, w: 1.0, h: 1.2 };
+  const left = new THREE.Group();
+  const lpiece = (z0, z1, y0, y1) => {
+    const m = new THREE.Mesh(wallG(z1 - z0, y1 - y0), wallM); m.rotation.y = Math.PI / 2;
+    m.position.set(-RX, (y0 + y1) / 2, (z0 + z1) / 2); m.receiveShadow = true; left.add(m);
+  };
+  lpiece(BZ, HOLE.z - HOLE.w / 2, 0, RH); lpiece(HOLE.z + HOLE.w / 2, FZ, 0, RH);
+  lpiece(HOLE.z - HOLE.w / 2, HOLE.z + HOLE.w / 2, 0, HOLE.y - HOLE.h / 2);
+  lpiece(HOLE.z - HOLE.w / 2, HOLE.z + HOLE.w / 2, HOLE.y + HOLE.h / 2, RH);
   const right = new THREE.Mesh(wallG(FZ - BZ, RH), wallM); right.rotation.y = -Math.PI / 2; right.position.set(RX, RH / 2, (FZ + BZ) / 2);
   const front = new THREE.Mesh(wallG(2 * RX, RH), wallM); front.rotation.y = Math.PI; front.position.set(0, RH / 2, FZ);
   const ceil = new THREE.Mesh(new THREE.PlaneGeometry(2 * RX, FZ - BZ), new THREE.MeshStandardMaterial({ color: "#4a443c", roughness: 1 }));
@@ -294,7 +303,7 @@ export default async function init(api) {
     wallAboveDesk: new THREE.Object3D(),
   };
   for (const a of Object.values(anchors)) scene.add(a);
-  anchors.windowWall.position.set(-RX + 0.01, 1.45, -0.55); anchors.windowWall.rotation.y = Math.PI / 2;
+  anchors.windowWall.position.set(-RX, HOLE.y, HOLE.z); anchors.windowWall.rotation.y = Math.PI / 2;
   anchors.floorCorner.position.set(RX - 0.45, 0, BZ + 0.45);
   anchors.wallRight.position.set(RX - 0.01, 1.5, -0.6); anchors.wallRight.rotation.y = -Math.PI / 2;
   anchors.wallAboveDesk.position.set(DESK.x, 1.55, BZ + 0.01);
@@ -390,7 +399,8 @@ export default async function init(api) {
     lObj.position.set(DESK.x - DESK.w * 0.36, DESK.top + 0.004, DESK.z + 0.03);
     rObj.position.set(DESK.x + DESK.w * 0.2, DESK.top + 0.004, DESK.z + 0.07);
     deskObj.scale.setScalar((DESK.w - 0.1) / 1100);
-    deskObj.position.set(DESK.x, DESK.top - 0.075, DESK.z + DESK.d / 2 + 0.004);
+    deskObj.position.set(DESK.x, DESK.top - 0.023, DESK.z + DESK.d / 2 + 0.004);
+    api.emit("desk3d", {});
   }
 
   // ---------- camera: orbit around a target, stations, eased flights ----------
@@ -414,11 +424,23 @@ export default async function init(api) {
     tmp.x = THREE.MathUtils.clamp(tmp.x, -RX + 0.15, RX - 0.15);
     tmp.y = THREE.MathUtils.clamp(tmp.y, 0.25, RH - 0.15);
     tmp.z = THREE.MathUtils.clamp(tmp.z, BZ + 0.15, FZ - 0.15);
-    camera.position.copy(tmp); camera.lookAt(st.target);
+    camera.position.copy(tmp); camera.lookAt(st.target); camera.updateMatrixWorld(); scene.updateMatrixWorld();
     for (const o of mounted) {     // CSS objects behind the camera would be drawn mirrored: hide them
       o.getWorldPosition(tmp); tmp.sub(camera.position);
-      o.visible = tmp.dot(camera.getWorldDirection(new THREE.Vector3())) > 0.05;
+      o.visible = tmp.dot(camera.getWorldDirection(new THREE.Vector3())) > 0.05 && sane(o);
     }
+  }
+  // a CSS3D plane with a corner behind (or nearly at) the camera is drawn huge and skewed: hide it then
+  const cv4 = new THREE.Vector3();
+  function sane(o) {
+    const w = parseFloat(o.element.style.width) || 0, h = parseFloat(o.element.style.height) || 0;
+    for (const [x, y] of [[-w / 2, -h / 2], [w / 2, -h / 2], [-w / 2, h / 2], [w / 2, h / 2]]) {
+      cv4.set(x, y, 0).applyMatrix4(o.matrixWorld).applyMatrix4(camera.matrixWorldInverse);
+      if (cv4.z > -0.15) return false;
+      cv4.applyMatrix4(camera.projectionMatrix);
+      if (Math.abs(cv4.x) > 3 || Math.abs(cv4.y) > 3) return false;
+    }
+    return true;
   }
   let FLY = null, CUR = "home", viewClose = null;
   function flyTo(name, { instant = false, dur = 950 } = {}) {
@@ -560,8 +582,8 @@ export default async function init(api) {
     if (G0.moved) {
       cardOff();
       const k = 2.6 / Math.max(innerHeight, 400);
-      st.theta = THREE.MathUtils.clamp(G0.theta - dx * k, st.base - 1.0, st.base + 1.0);
-      st.phi = THREE.MathUtils.clamp(G0.phi - dy * k, 0.45, 1.75);
+      st.theta = THREE.MathUtils.clamp(G0.theta + dx * k, st.base - 1.0, st.base + 1.0);
+      st.phi = THREE.MathUtils.clamp(G0.phi + dy * k, 0.45, 1.75);
       invalidate();
     }
   });
@@ -694,6 +716,7 @@ export default async function init(api) {
     walnut, leather: leatherM,
   };
   api.three = three;
+  try { (await import("./props3d.js" + new URL(import.meta.url).search)).default(api, three); } catch (e) { console.warn("props3d", e); }
 
   document.documentElement.classList.add("d3");
   await document.fonts.load('600 30px "EB Garamond"').catch(() => {});
