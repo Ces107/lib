@@ -296,10 +296,10 @@ function geom(x) {
   const vw = innerWidth, vh = innerHeight;
   const r = x.p && x.p[1] > 0 && x.p[2] > 0 ? x.p[1] / x.p[2] : 0.707;
   const land = vw >= 700 && vw > vh * 0.95;
-  const aw = vw * (land ? 0.9 : 0.92), ah = vh * (land ? 0.8 : 0.76);
+  const aw = vw * (land ? 0.97 : 0.98), ah = vh * (land ? 0.93 : 0.86);
   const pw = Math.floor(land ? Math.min(aw / 2, ah * r) : Math.min(aw, ah * r));
   const ph = Math.floor(pw / r), bw = land ? pw * 2 : pw;
-  return { land, pw, ph, bw, left: Math.round((vw - bw) / 2), top: Math.round((vh - ph) / 2 - (land ? 0 : vh * 0.03)) };
+  return { land, pw, ph, bw, left: Math.round((vw - bw) / 2), top: Math.round((vh - ph) / 2 - (land ? 0 : vh * 0.02)) };
 }
 
 function placeBox() {
@@ -383,7 +383,7 @@ async function openBook(x, ghost) {
       data: bytes, cMapUrl: web + "cmaps/", cMapPacked: true, standardFontDataUrl: web + "standard_fonts/",
       wasmUrl: web + "wasm/", iccUrl: web + "iccs/", isEvalSupported: false,
     }).promise;
-    if (tok !== TOK) { d.destroy(); return; }
+    if (tok !== TOK) { freeDoc(d); return; }
     doc = d; N = d.numPages;
     build(0);
     const saved = POS[x.c] > 0 ? Math.min(N, POS[x.c]) : 0;
@@ -512,6 +512,11 @@ async function pump() {
   }
 }
 
+// PDF.js v6: a document is freed through its loading task.
+function freeDoc(d) {
+  try { const t = d && d.loadingTask; if (t) t.destroy().catch(() => {}); } catch (e) { /* already freed */ }
+}
+
 function closeReq() {
   if (history.state && history.state.read) history.back(); else close();
 }
@@ -527,20 +532,25 @@ function close() {
   reader.classList.remove("on");
   document.body.classList.remove("zoom");
   setTimeout(() => {
-    if (pf) { try { pf.destroy(); } catch (e) { /* already gone */ } }
-    pf = null; PAGES = [];
-    if (doc) { doc.destroy(); doc = null; }
-    box.innerHTML = ""; box.style.transition = "none"; box.style.transform = ""; box.style.opacity = "";
-    edgeL.style.display = edgeR.style.display = "none";
-    document.documentElement.classList.remove("reading");
-    READING = null; BUSY = false;
-    const el = spineEl(x.c);
-    if (el) {
-      el.classList.remove("out", "in"); el.classList.add("home");
-      setTimeout(() => el.classList.remove("home"), 650);
+    try {
+      if (pf) { try { pf.destroy(); } catch (e) { /* already gone */ } }
+      freeDoc(doc);
+      box.innerHTML = ""; box.style.transition = "none"; box.style.transform = ""; box.style.opacity = "";
+      edgeL.style.display = edgeR.style.display = "none";
+    } catch (err) {
+      console.error(err);
+    } finally {
+      pf = null; doc = null; PAGES = [];
+      document.documentElement.classList.remove("reading");
+      READING = null; BUSY = false;
+      const el = spineEl(x.c);
+      if (el) {
+        el.classList.remove("out", "in"); el.classList.add("home");
+        setTimeout(() => el.classList.remove("home"), 650);
+      }
+      marks(x.c);
+      if (relayout) { relayout = false; layout(false); }
     }
-    marks(x.c);
-    if (relayout) { relayout = false; layout(false); }
   }, 680);
 }
 
