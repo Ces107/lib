@@ -42,7 +42,6 @@ export default async function init(api) {
   scene.environmentIntensity = 0.16;
   const FRAME = new Set(), ANIM = new Set();
   let raf = 0, dirty = true;
-  const st = { target: new THREE.Vector3(), theta: 0, phi: 1.4, r: 3, base: 0, rMax: 5 };
   const stations = {};
   const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.03, 30);
 
@@ -59,7 +58,7 @@ export default async function init(api) {
       if (srgb) t.colorSpace = THREE.SRGBColorSpace;
       TEX.set(k, t);
     }
-    if (repeat) { t = t.clone(); t.repeat.set(repeat[0], repeat[1]); t.needsUpdate = true; }
+    if (repeat) { t = t.clone(); t.repeat.set(repeat[0], repeat[1]); }   // clones share the image source: it updates when loaded
     return t;
   }
   const GL = new Map();
@@ -230,6 +229,11 @@ export default async function init(api) {
   function makeBook(x) {
     const { t, h, d } = bookDims(x), [bg] = api.COL[x.c] || ["#6e2a26"];
     const g = new THREE.BoxGeometry(t, h, d); g.translate(0, h / 2, -d / 2);   // origin: bottom of the spine
+    // regroup the six faces into three draw calls (covers → material 0, edges → 2, spine → 4); indices stay 0..5
+    { const idx = g.index.array, per = idx.length / 6, out = new idx.constructor(idx.length); let o = 0;
+      for (const f of [0, 1, 2, 3, 5, 4]) { out.set(idx.subarray(f * per, (f + 1) * per), o); o += per; }
+      g.setIndex(new THREE.BufferAttribute(out, 1)); g.clearGroups();
+      g.addGroup(0, 2 * per, 0); g.addGroup(2 * per, 3 * per, 2); g.addGroup(5 * per, per, 4); }
     const cover = coverMat(bg);
     const spineM = new THREE.MeshStandardMaterial({ map: spineTexture(x, t, h), roughness: 0.75, metalness: 0.05 });
     const m = new THREE.Mesh(g, [cover, cover, pagesMat, pagesMat, spineM, pagesMat]);
@@ -286,6 +290,7 @@ export default async function init(api) {
     });
     caseG.traverse((o) => { if (o.isMesh) o.userData.station = "bookcase"; });
     blob(X, 0, ZC + 0.05, caseW + 0.25, BK.d + 0.3, 0.9);
+    addObstacle(new THREE.Box3(new THREE.Vector3(X - caseW / 2, 0, BZ), new THREE.Vector3(X + caseW / 2, caseH, Z0 + BK.d)));
     anchors.bookcaseTop.position.set(X, caseH + 0.025, ZC);
     placeWall();
     stations.bookcase = fitStation(new THREE.Vector3(X, caseH / 2 + 0.05, ZC), caseW + 0.1, caseH + 0.1, 0, Math.PI / 2 - 0.04);
@@ -333,22 +338,22 @@ export default async function init(api) {
     loadGLTF(A + "models/wooden_table_02.glb").then((o) => {
       const b = place(o, { x: DESK.x, z: DESK.z, w: DESK.w }); scene.add(o);
       DESK.top = b.max.y; DESK.d = b.max.z - b.min.z; DESK.z = (b.max.z + b.min.z) / 2;
-      blob(DESK.x, 0, DESK.z, DESK.w + 0.3, DESK.d + 0.3, 0.8);
+      blob(DESK.x, 0, DESK.z, DESK.w + 0.3, DESK.d + 0.3, 0.8); addObstacle(o);
       o.traverse((m) => { m.userData.station = "desk"; m.userData.desk = true; });
     }),
     loadGLTF(A + "models/dining_chair_02.glb").then((o) => {
       place(o, { x: DESK.x + 0.72, z: DESK.z + 0.75, h: 0.97, ry: Math.PI + 0.9 }); scene.add(o);
-      blob(DESK.x + 0.72, 0, DESK.z + 0.75, 0.7, 0.7, 0.75);
+      blob(DESK.x + 0.72, 0, DESK.z + 0.75, 0.7, 0.7, 0.75); addObstacle(o);
       o.traverse((m) => { m.userData.station = "desk"; });
     }),
     loadGLTF(A + "models/side_table_01.glb").then((o) => {
       const b = place(o, { x: SIDE.x, z: SIDE.z, h: 0.56, ry: 0.3 }); scene.add(o);
-      SIDE.top = b.max.y; blob(SIDE.x, 0, SIDE.z, 0.7, 0.7, 0.8);
+      SIDE.top = b.max.y; blob(SIDE.x, 0, SIDE.z, 0.7, 0.7, 0.8); addObstacle(o);
       o.traverse((m) => { m.userData.station = "side"; });
     }),
     loadGLTF(A + "models/ArmChair_01.glb").then((o) => {
       place(o, { x: -1.85, z: -0.25, h: 1.0, ry: Math.PI / 2 + 0.35 }); scene.add(o);
-      blob(-1.85, 0, -0.25, 1.05, 1.05, 0.8);
+      blob(-1.85, 0, -0.25, 1.05, 1.05, 0.8); addObstacle(o);
       o.traverse((m) => { m.userData.station = "side"; });
     }),
   ]).then(async () => {
@@ -378,6 +383,7 @@ export default async function init(api) {
   }
   const wallEl = document.getElementById("wall");
   const wallObj = mount(wallEl, { w: 1120, h: 250 });
+  wallObj.userData.off = true;    // its window, chess and cork are real 3D objects now (props3d.js)
   const WALLW = 2.3;
   function placeWall() {
     const k = WALLW / 1120, h = 250 * k;
@@ -403,31 +409,58 @@ export default async function init(api) {
     api.emit("desk3d", {});
   }
 
-  // ---------- camera: orbit around a target, stations, eased flights ----------
+  // ---------- camera: you stand in the centre of the room. Drag looks around (360°, up/down), wheel/pinch zooms
+  // (FOV). Nothing moves you by itself. On a computer WASD/arrows walk (you stay where you stop), R or Home goes back
+  // to the centre; phones never walk. Stations stay as data only (other code may read them).
   function fitStation(target, w, h, theta, phi) {
     const a = camera.aspect, tv = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     const r = Math.max(h / 2 / tv, w / 2 / (tv * a)) * 1.06;
     return { target: target.clone(), theta, phi, r };
   }
-  function setFov() { camera.fov = innerWidth < innerHeight ? 62 : 48; camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+  const EYE = 1.6, CENTRE = { x: 0, z: (BZ + FZ) / 2 + 0.2, yaw: 0.18, pitch: -0.1 };
+  const ME = { ...CENTRE, eye: EYE, fov: innerWidth < innerHeight ? 72 : 60 };
+  const ROOMR = 0.28;   // the body's radius for collisions
+  (() => { const v = api.keep("view3d", null); if (v && [v.x, v.z, v.yaw, v.pitch, v.fov, v.eye].every(isFinite)) Object.assign(ME, v); })();
+  if (matchMedia("(pointer:coarse)").matches) Object.assign(ME, { x: CENTRE.x, z: CENTRE.z, eye: EYE });
+  function setFov() { camera.fov = ME.fov; camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
   setFov();
-  stations.home = () => innerWidth < innerHeight
-    ? fitStation(new THREE.Vector3(-0.3, 1.0, -1.6), 2.6, 2.3, 0, 1.52)
-    : fitStation(new THREE.Vector3(0.0, 1.15, -1.5), 4.2, 2.5, 0, 1.47);
-  // until a real window is built on the left wall, the window is the one drawn in #wall above the bookcase
-  stations.window = () => fitStation(wallObj.position.clone().add(new THREE.Vector3(-WALLW * 0.31, 0, 0)), WALLW * 0.42, 0.7, 0, Math.PI / 2);
+  stations.home = () => fitStation(new THREE.Vector3(0.0, 1.15, -1.5), 4.2, 2.5, 0, 1.47);
+  stations.window = () => fitStation(anchors.windowWall.position.clone(), 1.2, 1.4, Math.PI / 2, Math.PI / 2);
   const stationOf = (n) => { const s = stations[n]; return typeof s === "function" ? s() : s; };
-  const tmp = new THREE.Vector3();
+  // obstacles: boxes on the floor (x/z) the body cannot enter
+  const OBST = [];
+  function addObstacle(o, pad = 0) {
+    const b = o.isBox3 ? o.clone() : new THREE.Box3().setFromObject(o);
+    if (b.isEmpty() || b.min.y > 1.4) return;
+    OBST.push({ x0: b.min.x - pad, x1: b.max.x + pad, z0: b.min.z - pad, z1: b.max.z + pad });
+  }
+  function collide(x, z) {
+    x = THREE.MathUtils.clamp(x, -RX + ROOMR, RX - ROOMR); z = THREE.MathUtils.clamp(z, BZ + ROOMR, FZ - ROOMR);
+    for (let k = 0; k < 2; k++) for (const o of OBST) {
+      const cx = THREE.MathUtils.clamp(x, o.x0, o.x1), cz = THREE.MathUtils.clamp(z, o.z0, o.z1);
+      const dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz);
+      if (d >= ROOMR) continue;
+      if (d > 1e-5) { x = cx + dx / d * ROOMR; z = cz + dz / d * ROOMR; }
+      else {   // inside the box: out by the nearest side
+        const m = [[x - o.x0, -1, 0], [o.x1 - x, 1, 0], [z - o.z0, 0, -1], [o.z1 - z, 0, 1]].sort((a, b) => a[0] - b[0])[0];
+        if (m[1]) x = m[1] < 0 ? o.x0 - ROOMR : o.x1 + ROOMR; else z = m[2] < 0 ? o.z0 - ROOMR : o.z1 + ROOMR;
+      }
+    }
+    return [THREE.MathUtils.clamp(x, -RX + ROOMR, RX - ROOMR), THREE.MathUtils.clamp(z, BZ + ROOMR, FZ - ROOMR)];
+  }
+  let saveT = 0;
+  const saveView = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem("view3d", JSON.stringify(ME)); } catch (e) { /* full */ } }, 400); };
+  const tmp = new THREE.Vector3(), camDir = new THREE.Vector3();
   function applyCam() {
-    const s = Math.sin(st.phi);
-    tmp.set(s * Math.sin(st.theta), Math.cos(st.phi), s * Math.cos(st.theta)).multiplyScalar(st.r).add(st.target);
-    tmp.x = THREE.MathUtils.clamp(tmp.x, -RX + 0.15, RX - 0.15);
-    tmp.y = THREE.MathUtils.clamp(tmp.y, 0.25, RH - 0.15);
-    tmp.z = THREE.MathUtils.clamp(tmp.z, BZ + 0.15, FZ - 0.15);
-    camera.position.copy(tmp); camera.lookAt(st.target); camera.updateMatrixWorld(); scene.updateMatrixWorld();
+    camera.position.set(ME.x, ME.eye, ME.z);
+    camera.rotation.set(ME.pitch, ME.yaw, 0, "YXZ");
+    if (Math.abs(camera.fov - ME.fov) > 0.01) setFov();
+    camera.updateMatrixWorld(); scene.updateMatrixWorld();
+    camera.getWorldDirection(camDir);
     for (const o of mounted) {     // CSS objects behind the camera would be drawn mirrored: hide them
+      if (o.userData.off) { o.visible = false; continue; }
       o.getWorldPosition(tmp); tmp.sub(camera.position);
-      o.visible = tmp.dot(camera.getWorldDirection(new THREE.Vector3())) > 0.05 && sane(o);
+      o.visible = tmp.dot(camDir) > 0.05 && sane(o);
     }
   }
   // a CSS3D plane with a corner behind (or nearly at) the camera is drawn huge and skewed: hide it then
@@ -442,43 +475,82 @@ export default async function init(api) {
     }
     return true;
   }
-  let FLY = null, CUR = "home", viewClose = null;
-  function flyTo(name, { instant = false, dur = 950 } = {}) {
-    const s = stationOf(name); if (!s) return;
-    CUR = name; st.base = s.theta; st.rMax = Math.max(s.r * 1.7, 1.2);
-    if (instant) { st.target.copy(s.target); st.theta = s.theta; st.phi = s.phi; st.r = s.r; FLY = null; invalidate(); return; }
-    let dt = s.theta - st.theta; while (dt > Math.PI) dt -= 2 * Math.PI; while (dt < -Math.PI) dt += 2 * Math.PI;
-    FLY = { t0: performance.now(), dur, from: { target: st.target.clone(), theta: st.theta, phi: st.phi, r: st.r }, to: { ...s, theta: st.theta + dt } };
-    if (name !== "home" && !viewClose) viewClose = api.openView(() => { viewClose = null; flyTo("home"); });
-    if (name === "home" && viewClose) { const c = viewClose; viewClose = null; c(); }
-    api.emit("station", { name });
-    invalidate();
+  const KEYS = new Set();
+  const VEL = { x: 0, z: 0 };
+  let lastT = 0;
+  function stepWalk(now) {
+    const dt = Math.min(0.05, lastT ? (now - lastT) / 1000 : 0.016); lastT = now;
+    let ix = 0, iz = 0;
+    if (KEYS.has("w") || KEYS.has("arrowup")) iz -= 1;
+    if (KEYS.has("s") || KEYS.has("arrowdown")) iz += 1;
+    if (KEYS.has("a") || KEYS.has("arrowleft")) ix -= 1;
+    if (KEYS.has("d") || KEYS.has("arrowright")) ix += 1;
+    const run = KEYS.has("shift") ? 2.6 : 1.4;
+    let tx = 0, tz = 0;
+    if (ix || iz) {
+      const l = Math.hypot(ix, iz), sy = Math.sin(ME.yaw), cy = Math.cos(ME.yaw);
+      tx = (ix * cy + iz * sy) / l * run; tz = (-ix * sy + iz * cy) / l * run;
+    }
+    const a = 1 - Math.exp(-dt * 9);          // smooth acceleration and stop
+    VEL.x += (tx - VEL.x) * a; VEL.z += (tz - VEL.z) * a;
+    const eyeT = KEYS.has("c") || KEYS.has("q") ? 0.95 : KEYS.has("e") ? 1.75 : EYE;
+    ME.eye += (eyeT - ME.eye) * a;
+    let busy = Math.abs(eyeT - ME.eye) > 0.003;
+    if (Math.abs(VEL.x) + Math.abs(VEL.z) > 0.002) {
+      [ME.x, ME.z] = collide(ME.x + VEL.x * dt, ME.z + VEL.z * dt);
+      saveView(); busy = true;
+    } else VEL.x = VEL.z = 0;
+    busy = busy || KEYS.size > 0;
+    if (!busy) lastT = 0;
+    return busy;
   }
-  function stepFly(now) {
-    if (!FLY) return false;
-    const k = Math.min(1, (now - FLY.t0) / FLY.dur), e = ease(k), f = FLY.from, t = FLY.to;
-    st.target.lerpVectors(f.target, t.target, e);
-    st.theta = f.theta + (t.theta - f.theta) * e; st.phi = f.phi + (t.phi - f.phi) * e;
-    // a gentle arc back and forth: pull out a bit mid-flight
-    st.r = f.r + (t.r - f.r) * e + Math.sin(Math.PI * e) * 0.25;
-    if (k >= 1) FLY = null;
-    return true;
-  }
+  const CUR = "free";
+  // kept for other code: the camera never moves by itself any more, so this does nothing
+  function flyTo() {}
+  const typing = (e) => e.target && e.target.closest && e.target.closest("input, textarea, [contenteditable]");
+  const WALK = new Set(["w", "a", "s", "d", "q", "e", "c", "shift", "arrowup", "arrowdown", "arrowleft", "arrowright"]);
+  // a full-screen view (book, side table, a feature's view) is open: keys belong to it
+  const VIEWS_OPEN = () => !!(history.state && (history.state.view || history.state.side || history.state.read));
+  addEventListener("keydown", (e) => {
+    if (typing(e) || VIEWS_OPEN() || api.READING || api.SIDE) return;
+    const k = e.key.toLowerCase();
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (k === "r" || k === "home") { Object.assign(ME, CENTRE, { eye: EYE }); VEL.x = VEL.z = 0; saveView(); invalidate(); return; }
+    if (!WALK.has(k)) return;
+    if (k.startsWith("arrow")) e.preventDefault();
+    KEYS.add(k); invalidate();
+  });
+  addEventListener("keyup", (e) => { KEYS.delete(e.key.toLowerCase()); invalidate(); });
+  addEventListener("blur", () => KEYS.clear());
 
   // ---------- render on demand ----------
   function invalidate(shadows) { if (shadows) renderer.shadowMap.needsUpdate = true; dirty = true; if (!raf) raf = requestAnimationFrame(loop); }
   const hidden = () => document.hidden || document.body.classList.contains("deep") || document.body.classList.contains("sidedeep");
   function loop(now) {
     raf = 0;
-    if (hidden()) { if (FRAME.size || FLY || ANIM.size) setTimeout(() => invalidate(), 400); return; }
-    const flying = stepFly(now);
+    if (hidden()) { if (FRAME.size || KEYS.size || ANIM.size) setTimeout(() => invalidate(), 400); return; }
+    const flying = stepWalk(now);
     const anim = stepAnims(now);
     for (const f of FRAME) { try { f(now); } catch (e) { console.error(e); FRAME.delete(f); } }
     applyCam();
+    const t0 = performance.now();
     renderer.render(scene, camera);
     css.render(scene, camera);
+    adapt(performance.now() - t0, now);
     dirty = false;
     if (flying || anim || FRAME.size) raf = requestAnimationFrame(loop);
+  }
+  // adaptive resolution: slow frames drop the pixel ratio (down to 0.75), quick ones raise it back to the cap
+  const PRMAX = Math.min(devicePixelRatio || 1, 1.5);
+  let PR = PRMAX, slow = 0, quick = 0, lastF = 0;
+  function adapt(cost, now) {
+    const gap = lastF ? now - lastF : 16; lastF = now;
+    const ms = Math.max(cost, gap > 60 ? 0 : gap);      // a frame after an idle pause says nothing
+    if (ms > 22) { slow++; quick = 0; } else if (ms < 12) { quick++; slow = 0; } else { slow = quick = 0; }
+    let to = PR;
+    if (slow >= 8 && PR > 0.75) to = Math.max(0.75, PR - 0.25);
+    if (quick >= 90 && PR < PRMAX) to = Math.min(PRMAX, PR + 0.25);
+    if (to !== PR) { PR = to; slow = quick = 0; renderer.setPixelRatio(PR); renderer.setSize(innerWidth, innerHeight); dirty = true; }
   }
   function animate(obj, to, dur = 600, done) {
     const a = { obj, t0: performance.now(), dur, done, fp: obj.position.clone(), fq: obj.quaternion.clone(),
@@ -542,11 +614,10 @@ export default async function init(api) {
     if (reading()) return;
     try { cv.setPointerCapture(e.pointerId); } catch (err) { /* gone */ }
     P.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (P.size === 2) { const [a, b] = [...P.values()]; G0 = { pinch: Math.hypot(a.x - b.x, a.y - b.y), r: st.r }; clearTimeout(DR && DR.timer); if (DR && !DR.lifted) DR = null; return; }
+    if (P.size === 2) { const [a, b] = [...P.values()]; G0 = { pinch: Math.hypot(a.x - b.x, a.y - b.y), fov: ME.fov }; clearTimeout(DR && DR.timer); if (DR && !DR.lifted) DR = null; return; }
     const h = hitAt(e.clientX, e.clientY);
     const touch = e.pointerType !== "mouse";
-    G0 = { x: e.clientX, y: e.clientY, theta: st.theta, phi: st.phi, moved: false, hit: h, touch, t: performance.now() };
-    FLY = null;
+    G0 = { x: e.clientX, y: e.clientY, yaw: ME.yaw, pitch: ME.pitch, moved: false, hit: h, touch, t: performance.now() };
     const pk = h && pickOf(h.object);
     if (pk && pk.h.drag) { DR = { pick: pk, id: e.pointerId }; pk.h.drag("start", { ray: rayAt(e.clientX, e.clientY), x: e.clientX, y: e.clientY, hit: h, e }); return; }
     const m = h && bookOf(h.object);
@@ -567,7 +638,8 @@ export default async function init(api) {
     const p = P.get(e.pointerId); p.x = e.clientX; p.y = e.clientY;
     if (P.size === 2 && G0 && G0.pinch) {
       const [a, b] = [...P.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
-      st.r = THREE.MathUtils.clamp(G0.r * G0.pinch / Math.max(20, d), 0.35, st.rMax); invalidate(); return;
+      ME.fov = THREE.MathUtils.clamp(G0.fov * G0.pinch / Math.max(20, d), 25, 75);
+      saveView(); invalidate(); return;
     }
     if (!G0) return;
     const dx = e.clientX - G0.x, dy = e.clientY - G0.y, dist = Math.hypot(dx, dy);
@@ -582,8 +654,11 @@ export default async function init(api) {
     if (G0.moved) {
       cardOff();
       const k = 2.6 / Math.max(innerHeight, 400);
-      st.theta = THREE.MathUtils.clamp(G0.theta + dx * k, st.base - 1.0, st.base + 1.0);
-      st.phi = THREE.MathUtils.clamp(G0.phi + dy * k, 0.45, 1.75);
+      // grab the world: the room follows the hand; scaled by the zoom so it feels the same at any FOV
+      const kk = k * 1.1 * ME.fov / 60;
+      ME.yaw = G0.yaw + dx * kk;
+      ME.pitch = THREE.MathUtils.clamp(G0.pitch + dy * kk, -1.4, 1.4);
+      saveView();
       invalidate();
     }
   });
@@ -604,24 +679,20 @@ export default async function init(api) {
     const m = bookOf(h.object);
     if (m) {
       if (CARD === m.userData.book && g.touch) { cardOff(); return; }
-      if (CURNAME() !== "bookcase" && g.touch) flyTo("bookcase");
       cardFor(m); return;
     }
     cardOff();
     const s = stationOfHit(h.object);
-    if (s === "side" && CURNAME() === "side") { openSide(); return; }
-    if (s && s !== CURNAME()) flyTo(s);
+    if (s === "side") { openSide(); return; }
   }
-  const CURNAME = () => CUR;
   addEventListener("pointerup", (e) => endPointer(e, false));
   addEventListener("pointercancel", (e) => endPointer(e, true));
   cv.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse" && !P.size) { setHover(null); cardOff(); } });
   cv.addEventListener("wheel", (e) => {
     if (reading()) return;
-    e.preventDefault(); FLY = null;
-    st.r = THREE.MathUtils.clamp(st.r * Math.exp(e.deltaY * 0.0012), 0.35, st.rMax); cardOff(); invalidate();
+    e.preventDefault();
+    ME.fov = THREE.MathUtils.clamp(ME.fov * Math.exp(e.deltaY * 0.0012), 25, 75); saveView(); cardOff(); invalidate();
   }, { passive: false });
-  cv.addEventListener("dblclick", () => { if (!reading()) flyTo(CUR === "home" ? "bookcase" : "home"); });
 
   function openSide() {
     // app.js opens the side table from the (invisible) hit area over the 3D table
@@ -692,7 +763,6 @@ export default async function init(api) {
       renderer.setSize(innerWidth, innerHeight); css.setSize(innerWidth, innerHeight); setFov();
       if (stations.bookcase) stations.bookcase = fitStation(stations.bookcase.target, caseW + 0.1, caseH + 0.1, 0, Math.PI / 2 - 0.04);
       layoutDesk();
-      const s = stationOf(CUR); if (s) { st.r = Math.min(s.r, Math.max(st.r, 0.35)); st.rMax = Math.max(s.r * 1.7, 1.2); }
       invalidate();
     }, 120);
   });
@@ -705,6 +775,7 @@ export default async function init(api) {
     get station() { return CUR; },
     flyTo: (n, o) => flyTo(n, o),
     addStation(name, s) { stations[name] = s; },
+    addObstacle, get me() { return { ...ME }; },
     addPickable(obj, h = {}) { PICK.set(obj, h); invalidate(); return () => PICK.delete(obj); },
     removePickable(obj) { PICK.delete(obj); },
     onFrame(f) { FRAME.add(f); invalidate(); return () => FRAME.delete(f); },
@@ -723,7 +794,7 @@ export default async function init(api) {
   await clothReady;
   layoutDesk();
   stations.bookcase = fitStation(new THREE.Vector3(BK.x, 1.05, BZ + 0.17), caseW, caseH, 0, Math.PI / 2 - 0.04);
-  flyTo("home", { instant: true });
+  [ME.x, ME.z] = collide(ME.x, ME.z);
   api.ready(() => buildCase());
   api.on("layout", () => { if (api.CAT) buildCase(); });
   placeWall();

@@ -7,7 +7,9 @@ export default function props(api, t) {
   const { THREE, scene, anchors } = t;
   const css = document.createElement("style");
   css.textContent = `
-.d3 #wall [data-slot="window"], .d3 #wall [data-slot="chess"] { visibility:hidden !important; }
+.d3 #wall, .d3 #wall * { visibility:hidden !important; }
+.d3 #mesa .pile { visibility:hidden; }
+.d3 .dw-dkey { opacity:0 !important; pointer-events:none !important; }
 .d3 .ss-desk { display:none !important; }
 .d3 #desk.m3d { pointer-events:none !important; }
 .d3 #desk > * { pointer-events:auto; }
@@ -55,7 +57,6 @@ export default function props(api, t) {
   winHit.castShadow = false;
   t.addStation("window", () => ({ target: anchors.windowWall.getWorldPosition(new THREE.Vector3()), theta: Math.PI / 2 + 0.15, phi: Math.PI / 2 - 0.05, r: 1.9 }));
   t.addPickable(winHit, { tap() {
-    if (t.station !== "window") { t.flyTo("window"); return; }
     const cv = api.slot("window") && api.slot("window").querySelector("canvas"); if (cv) cv.click();
   } });
 
@@ -65,14 +66,14 @@ export default function props(api, t) {
   chessHit.position.set(CH.x, 0.45, CH.z); scene.add(chessHit);
   Promise.all([t.loadGLTF(M + "gallinera_table.glb"), t.loadGLTF(M + "chess_set.glb")]).then(([tab, set]) => {
     const b = t.place(tab, { x: CH.x, z: CH.z, w: 0.75, ry: 0.4 }); scene.add(tab);
-    t.blob(CH.x, 0, CH.z, 0.95, 0.75, 0.8);
+    t.blob(CH.x, 0, CH.z, 0.95, 0.75, 0.8); t.addObstacle(tab);
     t.place(set, { x: CH.x, y: b.max.y, z: CH.z, w: 0.42, ry: 0.4 }); scene.add(set);
     t.chessSet = set;       // pieces are named piece_<kind>_<colour>_NN
+    try { chessBoard(set); } catch (e) { console.warn("chess pieces", e); }
     t.addStation("chess", () => ({ target: new THREE.Vector3(CH.x, b.max.y, CH.z), theta: 0.5, phi: 0.75, r: 1.0 }));
     t.invalidate(true);
   }).catch((e) => console.warn("chess 3d", e));
   t.addPickable(chessHit, { tap() {
-    if (t.station !== "chess") { t.flyTo("chess"); return; }
     const s = api.slot("chess"); if (s) s.click();
   } });
 
@@ -110,7 +111,10 @@ export default function props(api, t) {
     const ajar = !!document.querySelector(".dw-front.open");
     slide(open ? 0.24 : ajar ? 0.012 : 0);
   };
-  new MutationObserver(watch).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style"] });
+  // only the body's children (the drawer view) and the drawer front's class: never the CSS3D-driven styles
+  new MutationObserver(watch).observe(document.body, { childList: true });
+  const hookFront = () => { const f = document.querySelector(".dw-front"); if (f) { new MutationObserver(watch).observe(f, { attributes: true, attributeFilter: ["class"] }); watch(); } else setTimeout(hookFront, 1000); };
+  hookFront();
 
   // ---------- Christmas tree (1 Dec – 6 Jan) ----------
   const now = new Date();
@@ -118,7 +122,7 @@ export default function props(api, t) {
     t.loadGLTF(M + "xmas_tree.glb").then((tree) => {
       const p = anchors.floorCorner.position;
       const b = t.place(tree, { x: p.x - 0.05, z: p.z + 0.05, h: 1.55, ry: 0.6 }); scene.add(tree);
-      t.blob(p.x - 0.05, 0, p.z + 0.05, 0.9, 0.9, 0.85);
+      t.blob(p.x - 0.05, 0, p.z + 0.05, 0.9, 0.9, 0.85); t.addObstacle(tree, -0.15);
       // a string of small bulbs spiralling up the cone, twinkling
       const cols = ["#ffd27a", "#ff6a4a", "#8ad0ff", "#fff1c9", "#ffb347"], bulbs = [];
       const g = new THREE.SphereGeometry(0.011, 8, 6), c = b.getCenter(new THREE.Vector3());
@@ -142,5 +146,210 @@ export default function props(api, t) {
       }, 520);
     }).catch((e) => console.warn("tree", e));
   }
+  t.invalidate(true);
+
+  // ---------- the chess pieces follow the saved game (feat/chess.js writes localStorage "chess.game") ----------
+  function chessBoard(set) {
+    set.updateMatrixWorld(true);
+    const P = {};   // "pw" (white pawn) → [objects]
+    const L = { pawn: "p", rook: "r", knight: "n", bishop: "b", queen: "q", king: "k" };
+    set.traverse((o) => {
+      const m = /^piece_([a-z]+)_(white|black)/.exec(o.name || "");
+      if (!m || !L[m[1]] || (o.parent && /^piece_/.test(o.parent.name || ""))) return;
+      const k = (m[2] === "white" ? "w" : "b") + L[m[1]];
+      (P[k] ||= []).push(o);
+    });
+    const wp = (o) => o.getWorldPosition(new THREE.Vector3());
+    if (!P.wr || P.wr.length < 2 || !P.br || !P.wq) return;
+    const q = wp(P.wq[0]);
+    let [a1, h1] = P.wr.map(wp).sort((a, b) => a.distanceTo(q) - b.distanceTo(q));
+    const a8 = P.br.map(wp).sort((a, b) => a.distanceTo(a1) - b.distanceTo(a1))[0];
+    const fv = h1.clone().sub(a1).divideScalar(7), rv = a8.clone().sub(a1).divideScalar(7);
+    const sq = (f, r) => a1.clone().addScaledVector(fv, f).addScaledVector(rv, r);
+    const home = new Map();
+    for (const list of Object.values(P)) for (const o of list) home.set(o, { y: wp(o).y, q: o.quaternion.clone() });
+    let last = "";
+    function apply(fen, animate) {
+      const rows = fen.split(" ")[0].split("/");
+      const want = [];   // [key, f, r]
+      rows.forEach((row, i) => {
+        let f = 0;
+        for (const ch of row) {
+          if (/\d/.test(ch)) { f += +ch; continue; }
+          want.push([(ch === ch.toUpperCase() ? "w" : "b") + ch.toLowerCase(), f, 7 - i]); f++;
+        }
+      });
+      const free = {}; for (const k in P) free[k] = P[k].slice();
+      const placed = new Set();
+      const put = (o, w) => {
+        const v = o.parent.worldToLocal(new THREE.Vector3(w.x, home.get(o).y, w.z));
+        if (animate) t.animate(o, { pos: v, rot: new THREE.Euler().setFromQuaternion(o.quaternion), lift: 0.03 }, 500);
+        else o.position.copy(v);
+        placed.add(o);
+      };
+      // keep pieces already on their square, then move the rest by nearest distance
+      const todo = [];
+      for (const [k, f, r] of want) {
+        const target = sq(f, r), pool = free[k] && free[k].length ? free[k] : free[k[0] + "p"] || [];
+        if (!pool.length) continue;
+        pool.sort((a, b) => wp(a).distanceTo(target) - wp(b).distanceTo(target));
+        todo.push([pool.shift(), target]);
+      }
+      for (const [o, w] of todo) put(o, w);
+      // captured pieces stand in a row beside the board, on their owner's side
+      let cw = 0, cb = 0;
+      for (const list of Object.values(P)) for (const o of list) {
+        if (placed.has(o)) continue;
+        const white = /white/.test(o.name);
+        const w = white ? sq(-1.4 - Math.floor(cw / 8) * 0.8, (cw++ % 8)) : sq(8.4 + Math.floor(cb / 8) * 0.8, 7 - (cb++ % 8));
+        put(o, w);
+      }
+      t.invalidate(true);
+    }
+    const read = () => {
+      let g = null; try { g = JSON.parse(localStorage.getItem("chess.game")); } catch (e) { /* bad */ }
+      const fen = g && typeof g.fen === "string" ? g.fen : "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w";
+      if (fen === last) return;
+      const first = !last; last = fen;
+      try { apply(fen, !first); } catch (e) { console.warn("chess fen", e); }
+    };
+    read();
+    setInterval(() => { if (!document.hidden && !api.READING) read(); }, 1200);
+  }
+
+  // ---------- the cork board on the wall above the desk (feat/board.js data, localStorage "board.all") ----------
+  const BW = 3200, BH = 2200, CWm = 0.95, k = CWm / BW, CHm = BH * k;
+  const board = new THREE.Group(); scene.add(board);
+  const corkM = new THREE.MeshStandardMaterial({ map: t.texture("assets/tex/cork.jpg", { srgb: true, repeat: [2.5, 1.7] }), roughness: 0.95 });
+  add(B(CWm, CHm, 0.012), corkM, 0, 0, 0.006, board);
+  const fr = 0.045;
+  add(B(CWm + 2 * fr, fr, 0.03), wood, 0, CHm / 2 + fr / 2, 0.015, board); add(B(CWm + 2 * fr, fr, 0.03), wood, 0, -CHm / 2 - fr / 2, 0.015, board);
+  add(B(fr, CHm, 0.03), wood, -CWm / 2 - fr / 2, 0, 0.015, board); add(B(fr, CHm, 0.03), wood, CWm / 2 + fr / 2, 0, 0.015, board);
+  const cards = new THREE.Group(); board.add(cards);
+  const PINC = ["#b8231c", "#b8231c", "#b8231c", "#c8961e", "#2d5a92", "#2f6e46", "#ece4d2"];
+  const paperM = new THREE.MeshStandardMaterial({ color: "#efe5cf", roughness: 0.9 });
+  const threadM = new THREE.MeshStandardMaterial({ color: "#a8231a", roughness: 0.7 });
+  let boardKey = "";
+  function cardTex(s, w, h) {
+    const c = document.createElement("canvas"), sc = 1.6; c.width = Math.round(w * sc); c.height = Math.round(h * sc);
+    const g = c.getContext("2d"); g.scale(sc, sc);
+    g.fillStyle = "#f1e8d2"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#2b241d"; g.font = '16px "EB Garamond", Georgia, serif';
+    const words = String(s.t).split(/\s+/); let line = "", y = 30;
+    for (const wd of words) {
+      if (g.measureText(line + " " + wd).width > w - 26 && line) { g.fillText(line, 13, y); y += 21; line = wd; if (y > h - 24) break; }
+      else line = line ? line + " " + wd : wd;
+    }
+    if (y <= h - 24) g.fillText(line, 13, y);
+    g.fillStyle = "#7a6a55"; g.font = 'italic 11px "EB Garamond", serif';
+    g.fillText([s.a, s.o ? String(s.o).slice(0, 40) : "", s.p ? "p. " + s.p : ""].filter(Boolean).join(" · "), 13, h - 10);
+    const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; return tx;
+  }
+  function renderBoard() {
+    let B0 = null; try { B0 = JSON.parse(localStorage.getItem("board.all")); } catch (e) { /* bad */ }
+    const S = (B0 && Array.isArray(B0.s) ? B0.s : []).filter((x) => x && typeof x.t === "string" && isFinite(x.x) && isFinite(x.y)).slice(0, 60);
+    const Ls = B0 && Array.isArray(B0.l) ? B0.l : [];
+    const key = JSON.stringify([S, Ls]); if (key === boardKey) return; boardKey = key;
+    for (const o of [...cards.children]) { o.traverse((m) => { if (m.material && m.material.map && m.material !== corkM) m.material.map.dispose(); if (m.geometry) m.geometry.dispose(); }); cards.remove(o); }
+    const at = (x, y) => new THREE.Vector3((x - BW / 2) * k, (BH / 2 - y) * k, 0.012);
+    const pins = {};
+    for (const s of S) {
+      const w = s.w || (s.t.length < 60 ? 210 : s.t.length < 140 ? 250 : 290);
+      const lines = Math.max(1, Math.ceil(s.t.length * 7.4 / (w - 26))), h = 26 + lines * 21 + 29;
+      const g = new THREE.BoxGeometry(w * k, h * k, 0.0006);
+      const m = new THREE.Mesh(g, [paperM, paperM, paperM, paperM, new THREE.MeshStandardMaterial({ map: cardTex(s, w, h), roughness: 0.9 }), paperM]);
+      const p = at(s.x, s.y - 12 + h / 2); m.position.set(p.x, p.y, 0.0125 + 0.0003);
+      m.rotation.z = -((s.r || 0) * Math.PI) / 180; m.castShadow = m.receiveShadow = true; cards.add(m);
+      const pin = new THREE.Group(), pc = PINC[api.hash(s.id) % PINC.length];
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.0065, 12, 8), new THREE.MeshStandardMaterial({ color: pc, roughness: 0.3 }));
+      head.position.z = 0.009; head.castShadow = true; pin.add(head);
+      const pp = at(s.x, s.y); pin.position.copy(pp); cards.add(pin); pins[s.id] = pp.clone().setZ(0.02);
+    }
+    for (const l of Ls) {
+      const a = pins[l[0]], b = pins[l[1]]; if (!a || !b) continue;
+      const mid = a.clone().add(b).multiplyScalar(0.5); mid.y -= Math.min(0.06, a.distanceTo(b) * 0.08); mid.z = 0.022;
+      const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, mid, b), 16, 0.0011, 5), threadM);
+      tube.castShadow = true; cards.add(tube);
+    }
+    t.invalidate(true);
+  }
+  function placeBoard() {
+    const d = t.desk;
+    board.position.set(d.x - 0.08, d.top + 0.62 + CHm / 2, (t.bookcase.z || -2.2) + 0.006);
+    t.invalidate(true);
+  }
+  placeBoard(); api.on("desk3d", placeBoard);
+  api.ready(renderBoard);
+  setInterval(() => { if (!document.hidden && !api.READING) renderBoard(); }, 1500);
+  const boardHit = add(B(CWm + 0.1, CHm + 0.1, 0.06), new THREE.MeshBasicMaterial({ visible: false }), 0, 0, 0.03, board);
+  t.addStation("cork", () => ({ target: board.getWorldPosition(new THREE.Vector3()), theta: 0, phi: Math.PI / 2, r: 1.25 }));
+  t.addPickable(boardHit, { tap() {
+    const w = document.querySelector(".bd-wall"); if (w) w.click();
+  } });
+
+  // ---------- torn pages on the side table: real sheets ----------
+  const pile = new THREE.Group(); scene.add(pile);
+  const sheetM = new THREE.MeshStandardMaterial({ map: t.texture("assets/tex/paper.jpg", { srgb: true }), color: "#f3ead6", roughness: 0.92, side: THREE.DoubleSide });
+  function sheetGeo(curl) {
+    const g = new THREE.PlaneGeometry(0.148, 0.21, 10, 1); g.rotateX(-Math.PI / 2);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i) + 0.074, u = Math.max(0, x - 0.1); p.setY(i, curl * u * u * 40); }
+    g.computeVertexNormals(); return g;
+  }
+  function renderPile() {
+    for (const o of [...pile.children]) { o.geometry.dispose(); pile.remove(o); }
+    const n = Math.min((api.items || []).length, 24), sd = t.side;
+    for (let i = 0; i < n; i++) {
+      const it = api.items[api.items.length - n + i], r = api.rnd(api.hash((it && it.id) || String(i)));
+      const m = new THREE.Mesh(sheetGeo(i === n - 1 ? 0.5 : r() * 0.25), sheetM);
+      m.position.set(sd.x + (r() - 0.5) * 0.05, sd.top + 0.001 + i * 0.0011, sd.z + (r() - 0.5) * 0.05);
+      m.rotation.y = (r() - 0.5) * 0.8; m.castShadow = m.receiveShadow = true; pile.add(m);
+    }
+    t.invalidate(true);
+  }
+  const mp = document.querySelector("#mesa .pile");
+  if (mp) new MutationObserver(renderPile).observe(mp, { childList: true });
+  api.on("desk3d", renderPile); api.ready(renderPile); api.on("items", renderPile);
+
+  // ---------- the drawer key lying on the desk (feat/drawer.js still decides everything) ----------
+  const brassM = new THREE.MeshStandardMaterial({ color: "#c9a04e", metalness: 0.9, roughness: 0.3 });
+  const key = new THREE.Group(); scene.add(key);
+  { const bow = new THREE.Mesh(new THREE.TorusGeometry(0.011, 0.003, 8, 20), brassM); bow.rotation.x = Math.PI / 2; bow.position.x = -0.03; key.add(bow);
+    const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.0022, 0.0022, 0.05, 8), brassM); sh.rotation.z = Math.PI / 2; sh.position.x = 0.0; key.add(sh);
+    const bit = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.002, 0.009), brassM); bit.position.set(0.02, 0, 0.006); key.add(bit);
+    key.traverse((m) => { m.castShadow = true; }); }
+  const keyHit = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.04, 0.05), new THREE.MeshBasicMaterial({ visible: false })); key.add(keyHit);
+  const keyHome = () => { const d = t.desk; return new THREE.Vector3(d.x + 0.24, d.top + 0.004, d.z + d.d / 2 - 0.07); };
+  const dk = () => document.querySelector(".dw-dkey"), escEl = () => document.querySelector(".dw-esc");
+  const keyShown = () => { const e = dk(); return !!e && e.style.display !== "none"; };
+  function syncKey() { key.visible = keyShown(); if (!KDRAG) { key.position.copy(keyHome()); key.rotation.set(0, 0.5, 0); } t.invalidate(true); }
+  let KDRAG = null;
+  const plane = new THREE.Plane();
+  t.addPickable(keyHit, { drag(phase, { ray, x, y }) {
+    if (!key.visible) return;
+    if (phase === "start") { const d = t.desk; plane.set(new THREE.Vector3(0, 1, 0), -(d.top + 0.03)); KDRAG = { x, y }; return; }
+    if (phase === "move") {
+      const v = new THREE.Vector3();
+      if (ray.ray.intersectPlane(plane, v)) { key.position.copy(v); key.rotation.set(0.4, 0.2, 0); }
+      // over the drawer front: the key hangs in front of the keyhole
+      const e = escEl(); if (e) { const r = e.getBoundingClientRect(); KDRAG.near = x > r.left - 30 && x < r.right + 30 && y > r.top - 40 && y < r.bottom + 30; }
+      return;
+    }
+    const near = KDRAG && KDRAG.near; KDRAG = null;
+    if (phase === "end" && near) {
+      // hand the drop to feat/drawer.js: its key travels to the keyhole and goes in
+      const a = dk(), e = escEl(); if (a && e) {
+        const ra = a.getBoundingClientRect(), re = e.getBoundingClientRect();
+        const ev = (type, cx, cy) => a.dispatchEvent(new PointerEvent(type, { pointerId: 991, clientX: cx, clientY: cy, bubbles: true, button: 0, pointerType: "mouse" }));
+        const sx = ra.left + ra.width / 2, sy = ra.top + ra.height / 2;
+        ev("pointerdown", sx, sy); ev("pointermove", sx + (re.left + re.width / 2 - sx) / 2, sy + (re.top + re.height / 2 - sy) / 2);
+        ev("pointermove", re.left + re.width / 2 - ra.width / 2 + ra.width / 2, re.top + re.height / 2); ev("pointerup", re.left + re.width / 2, re.top + re.height / 2);
+      }
+    }
+    syncKey();
+  } });
+  api.on("desk3d", syncKey);
+  const hookKey = () => { const e = dk(); if (e) { new MutationObserver(() => { if (key.visible !== keyShown()) syncKey(); }).observe(e, { attributes: true, attributeFilter: ["style"] }); syncKey(); } else setTimeout(hookKey, 1000); };
+  hookKey();
   t.invalidate(true);
 }
