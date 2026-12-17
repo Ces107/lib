@@ -1234,12 +1234,12 @@ async function fillThumbs() {
 }
 
 
-// ---------- gravity: when a book leaves the shelf, the books beside it fall into the gap ----------
-// Books to the right of the gap tip over to the left, each one resting on the one before (dominoes), and the
-// first one on the book or bookend left of the gap. The resting angles are solved with the real outlines
-// (separating axis test); the fall is a rigid body pivoting on its bottom corner under gravity, with a
-// bounce on contact. Thin books are not rigid: part of their lean is a bend, and they wobble when they land.
-const PHY = { list: [], raf: 0, last: 0, gapEl: null, mode: "" };
+// ---------- gravity: when a book leaves the shelf, the books beside it tip into the gap ----------
+// Books to the right of the gap lean left, each one resting on the one before (the first one on the book or
+// bookend left of the gap). Resting angles come from the real outlines (separating axis test). Rigid books:
+// they tip over with gravity (ease-in) and stop dead on contact, no bounce, no bending.
+const PHY = { list: [], raf: 0, gapEl: null, mode: "", t0: 0 };
+const MAXLEAN = (50 * Math.PI) / 180;
 function corners(x0, w, h, th) {
   const c = Math.cos(th), s = Math.sin(th);
   return [[0, 0], [w, 0], [w, h], [0, h]].map(([px, py]) => [x0 + px * c - py * s, px * s + py * c]);
@@ -1256,50 +1256,36 @@ function overlap(A, B) {
   }
   return true;
 }
+// angle at which the book first touches prev; null if it would not touch anything before MAXLEAN
 function restAngle(x0, w, h, prev) {
-  const max = (84 * Math.PI) / 180, st = Math.PI / 720;
-  for (let th = st; th <= max; th += st) if (overlap(corners(x0, w, h, th), prev)) return th - st;
-  return max;
+  const st = Math.PI / 720;
+  for (let th = st; th <= MAXLEAN; th += st) if (overlap(corners(x0, w, h, th), prev)) return th - st;
+  return null;
 }
 function physGap(el, still) {
   if (!el || PHY.gapEl === el) return;
   physStop();
   const row = el.parentElement; if (!row) return;
   const kids = [...row.children], i = kids.indexOf(el), pad = parseFloat(getComputedStyle(row).left) || 12;
-  const right = [];
-  for (let k = i + 1; k < kids.length && !kids[k].classList.contains("be"); k++) right.push(kids[k]);
-  PHY.gapEl = el; PHY.mode = "fall";
-  if (!right.length) {   // nothing beside the gap leans; the neighbour just shivers
-    const nb = kids[i - 1];
-    if (nb && nb.classList.contains("bk")) PHY.list = [mkBody(nb, 0, 0, 0)], PHY.list[0].sv = 40 * flexOf(nb.offsetWidth);
-    run(); return;
-  }
+  PHY.gapEl = el; PHY.mode = "fall"; PHY.list = [];
   const leftEl = kids[i - 1];
   let prev = leftEl ? corners(leftEl.offsetLeft, leftEl.offsetWidth, leftEl.offsetHeight, 0)
     : [[-pad - 40, 0], [-pad, 0], [-pad, 4000], [-pad - 40, 4000]];
-  PHY.list = [];
-  for (const [j, b] of right.entries()) {
-    const x0 = b.offsetLeft, w = b.offsetWidth, h = b.offsetHeight;
+  for (let k = i + 1; k < kids.length && !kids[k].classList.contains("be"); k++) {
+    const b = kids[k], x0 = b.offsetLeft, w = b.offsetWidth, h = b.offsetHeight;
     const tgt = restAngle(x0, w, h, prev);
-    PHY.list.push(mkBody(b, tgt, j, x0));
+    if (tgt === null || tgt < 0.004) break;   // nothing to lean on, or no room: it stays upright
+    b.classList.add("ph", "lean");
+    PHY.list.push({ el: b, tgt, th: 0, from: 0, j: PHY.list.length });
     prev = corners(x0, w, h, tgt);
-    if (tgt < 0.004) break;
   }
-  if (still) { PHY.list.forEach((b) => { b.th = b.tgt; b.om = 0; paint(b); b.el.classList.remove("ph"); }); return; }
-  PHY.list[0].om = 0.5;
+  if (still) { PHY.list.forEach((b) => { b.th = b.tgt; paint(b); b.el.classList.remove("ph"); }); return; }
   run();
-}
-const flexOf = (w) => clamp(15 / w, 0.3, 1.5);
-function mkBody(el, tgt, j, x0) {
-  const w = el.offsetWidth, h = el.offsetHeight;
-  el.classList.add("ph", "lean");
-  return { el, tgt, j, x0, w, h, th: 0, om: 0, s: 0, sv: 0, go: j === 0,
-    A: 14.7 / Math.max(0.08, h * 0.0016), b: clamp((19 - w) / 13, 0, 0.4), flex: flexOf(w), fb: w < 17 ? 4.5 : 8, zb: w < 17 ? 0.1 : 0.28, delay: j * 0.035 };
 }
 function physUngap() {
   if (!PHY.gapEl) return;
-  PHY.gapEl = null; PHY.mode = "rise"; PHY.t0 = performance.now();
-  PHY.list.forEach((b) => { b.go = true; b.sv -= b.om * 50 * b.flex; });
+  PHY.gapEl = null; PHY.mode = "rise";
+  PHY.list.forEach((b) => { b.from = b.th; b.el.classList.add("ph"); });
   run();
 }
 function physStop() {
@@ -1307,55 +1293,31 @@ function physStop() {
   PHY.list.forEach((b) => { b.el.classList.remove("ph", "lean"); b.el.style.removeProperty("--pr"); b.el.style.removeProperty("--ps"); });
   PHY.list = []; PHY.gapEl = null;
 }
-function paint(b) {
-  const deg = (b.th * 180) / Math.PI;
-  b.el.style.setProperty("--pr", (-deg * (1 - b.b)).toFixed(2) + "deg");
-  b.el.style.setProperty("--ps", (deg * b.b + b.s).toFixed(2) + "deg");
-}
+function paint(b) { b.el.style.setProperty("--pr", (-(b.th * 180) / Math.PI).toFixed(2) + "deg"); }
 function run() {
-  if (PHY.raf) return;
-  PHY.last = performance.now(); PHY.start = PHY.last;
+  cancelAnimationFrame(PHY.raf);
+  PHY.t0 = performance.now();
   const step = (now) => {
-    const dt = Math.min(0.033, (now - PHY.last) / 1000); PHY.last = now;
-    const el = (now - PHY.start) / 1000;
-    let busy = false;
-    const L = PHY.list;
-    for (let n = 0; n < 4; n++) {
-      const h = dt / 4;
-      for (let k = 0; k < L.length; k++) {
-        const b = L[k];
-        if (PHY.mode === "fall") {
-          const pr = L[k - 1];
-          let lim = b.tgt, limRate = 0;
-          if (k > 0 && pr) { const f = pr.tgt > 0 ? clamp(pr.th / pr.tgt, 0, 1) : 0; lim = b.tgt * f; limRate = pr.tgt > 0 ? (b.tgt / pr.tgt) * pr.om : 0; }
-          b.om += b.A * (Math.sin(b.th) + 0.04) * h;
-          b.om *= 1 - 0.6 * h;
-          b.th += b.om * h;
-          if (b.th >= lim) {
-            const imp = b.om - limRate;
-            b.th = lim;
-            if (imp > 0.05) { b.om = limRate - imp * 0.28; b.sv += imp * 55 * b.flex; } else b.om = Math.min(b.om, limRate);
-          }
-          if (b.th < 0) { b.th = 0; b.om = Math.max(0, b.om); }
-        } else if (el > b.delay) {
-          const w0 = 2 * Math.PI * 2.6;
-          b.om += (-w0 * w0 * b.th - 2 * 0.6 * w0 * b.om) * h;
-          b.th += b.om * h;
-        }
-        const wb = 2 * Math.PI * b.fb;
-        b.sv += (-wb * wb * b.s - 2 * b.zb * wb * b.sv) * h;
-        b.s += b.sv * h;
+    const t = (now - PHY.t0) / 1000;
+    let done = true;
+    for (const b of PHY.list) {
+      if (PHY.mode === "fall") {
+        // tips over once the one before has mostly landed; gravity: angle grows with time squared
+        const start = b.j * 0.07, dur = 0.24 + Math.sqrt(b.tgt) * 0.12;
+        const f = clamp((t - start) / dur, 0, 1);
+        b.th = b.tgt * f * f;
+        if (f < 1) done = false;
+      } else {
+        const start = b.j * 0.03, f = clamp((t - start) / 0.26, 0, 1);
+        b.th = b.from * (1 - (1 - (1 - f) * (1 - f)));
+        if (f < 1) done = false;
       }
-    }
-    for (const b of L) {
       paint(b);
-      const target = PHY.mode === "fall" ? b.tgt : 0;
-      if (Math.abs(b.om) > 0.01 || Math.abs(b.s) > 0.05 || Math.abs(b.sv) > 0.5 || Math.abs(b.th - target) > 0.002) busy = true;
     }
-    if (busy && el < 6) { PHY.raf = requestAnimationFrame(step); return; }
+    if (!done) { PHY.raf = requestAnimationFrame(step); return; }
     PHY.raf = 0;
     if (PHY.mode === "rise") physStop();
-    else L.forEach((b) => { b.s = 0; b.sv = 0; b.th = b.tgt; paint(b); b.el.classList.remove("ph"); });
+    else PHY.list.forEach((b) => b.el.classList.remove("ph"));
   };
   PHY.raf = requestAnimationFrame(step);
 }
