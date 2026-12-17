@@ -40,6 +40,10 @@ writeFileSync(join(root, "k.json"), JSON.stringify({ i: ITER, k: wrapped }));
 const rows = JSON.parse(readFileSync(join(src, "rows-v7.json"), "utf8"));
 const pdfs = readdirSync(src).filter((f) => f.endsWith(".pdf"));
 const md = readFileSync(annex, "utf8").replace(/\r\n/g, "\n");
+// pages.json (optional, same folder): {code: [pages, width pt, height pt]}, made with PyMuPDF:
+// python -c "import pymupdf,glob,json; ..." (see tools/pages.mjs to add it to an existing build)
+const pagesPath = join(src, "pages.json");
+const pageData = pdfs.length && readdirSync(src).includes("pages.json") ? JSON.parse(readFileSync(pagesPath, "utf8")) : {};
 
 // Theme intros (first paragraph under each ### H.n heading)
 const themes = [];
@@ -66,7 +70,7 @@ for (const r of rows) {
   writeFileSync(join(root, "f", r.code + ".bin"), await seal(key, data));
   items.push({
     c: r.code, a: r.autor, o: r.obra, y: r.fecha, t: r.apartado.split(" ")[0],
-    l: r.leer, u: Array.isArray(r.url) ? r.url[0] : r.url, n: file, b: data.length,
+    l: r.leer, u: Array.isArray(r.url) ? r.url[0] : r.url, n: file, b: data.length, p: pageData[r.code],
   });
 }
 const cat = { themes, stages, items };
