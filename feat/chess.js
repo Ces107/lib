@@ -39,7 +39,10 @@
 
 import { Chess } from "../vendor/chess/chess.js";
 
-const DEPTH = 4, MULTIPV = 6, CONTEMPT = 100, TOL = 80, TOL_SLIP = 180, SLIP = 0.15, PER_CP = 45;
+// Dec 2026, owner's ask: weaker (~1000) and even more aggressive. Shallower search, any move within 2 pawns
+// of the best is playable, a third of the time an attacking move up to 4 pawns worse (wild sacrifices), and
+// the score counts half as much against aggression. The notes above describe the old ~1500 settings.
+const DEPTH = 2, MULTIPV = 8, CONTEMPT = 100, TOL = 200, TOL_SLIP = 400, SLIP = 0.35, PER_CP = 90;
 const MATE = 100000;
 const VAL = { p: 1, n: 3, b: 3.2, r: 5, q: 9, k: 0 };
 const FILES = "abcdefgh";
