@@ -1508,9 +1508,11 @@ window.LECTURAS = api;
 
 const VER = new URL(import.meta.url).search;
 const FEATS = ["mail", "window", "seasons", "cat", "wear", "pen", "notes", "lens", "cut", "type", "timer", "board", "drawer", "chess", "books", "gramophone", "flame", "things3d", "desk3d"];
+const NOCSS = new Set(["lens", "things3d", "flame", "desk3d"]);   // features without a stylesheet
 function loadFeatures() {
   for (const f of FEATS) {
     import(`./feat/${f}.js${VER}`).then((m) => {
+      if (NOCSS.has(f)) { try { m.default(api); } catch (e) { console.error(f, e); } return; }
       const l = document.createElement("link"); l.rel = "stylesheet"; l.href = `feat/${f}.css${VER}`; l.onerror = () => l.remove();
       document.head.append(l);
       try { m.default(api); } catch (e) { console.error(f, e); }

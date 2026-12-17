@@ -153,7 +153,7 @@ export default async function init(api) {
   room.add(box(0.02, 0.12, FZ - BZ, walnutDark, RX - 0.01, 0.06, (FZ + BZ) / 2));
 
   // ---------- lights ----------
-  scene.add(new THREE.HemisphereLight("#c9d3e0", "#3a2616", 0.35));
+  scene.add(new THREE.HemisphereLight("#d8d0c0", "#3a2616", 0.6));
   const win = new THREE.DirectionalLight("#cfdcf0", 0.9);   // daylight through the window on the left wall
   win.position.set(-RX + 0.1, 2.3, 0.2); win.target.position.set(0.3, 0.4, -1.6);
   win.castShadow = true; win.shadow.mapSize.set(small ? 512 : 1024, small ? 512 : 1024);
@@ -365,6 +365,12 @@ export default async function init(api) {
     lamp.position.copy(head); lamp.target.position.set(DESK.x - 0.05, DESK.top, DESK.z + 0.06);
     glow.position.copy(head).add(new THREE.Vector3(0, -0.05, 0.05));
     o.traverse((m) => { m.userData.station = "desk"; m.userData.desk = true; });
+    // tap the lamp: switch it off / on (remembered)
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), new THREE.MeshBasicMaterial({ color: "#fff2c8", toneMapped: false }));
+    bulb.position.copy(head).add(new THREE.Vector3(0, -0.02, 0.02)); scene.add(bulb);
+    const setLamp = (on) => { lamp.visible = glow.visible = bulb.visible = on; try { localStorage.setItem("lamp3d", on ? "1" : "0"); } catch (e) { /* full */ } invalidate(true); };
+    setLamp(localStorage.getItem("lamp3d") !== "0");
+    PICK.set(o, { tap() { setLamp(!lamp.visible); } });
   }).catch((e) => console.warn("3d furniture", e)).finally(() => { layoutDesk(); renderer.shadowMap.needsUpdate = true; invalidate(); });
 
   // ---------- DOM surfaces (CSS3D): features keep drawing into the same elements ----------
@@ -417,10 +423,10 @@ export default async function init(api) {
     const r = Math.max(h / 2 / tv, w / 2 / (tv * a)) * 1.06;
     return { target: target.clone(), theta, phi, r };
   }
-  const EYE = 1.6, CENTRE = { x: 0, z: FZ - 0.7, yaw: 0, pitch: -0.12 }   // back of the room: nothing stands between you and the room;
+  const EYE = 1.6, CENTRE = { x: 0.1, z: 0.75, yaw: 0, pitch: -0.1 }   // back of the room: nothing stands between you and the room;
   const ME = { ...CENTRE, eye: EYE, fov: innerWidth < innerHeight ? 72 : 60 };
   const ROOMR = 0.28;   // the body's radius for collisions
-  (() => { const v = api.keep("view3d2", null); if (v && [v.x, v.z, v.yaw, v.pitch, v.fov, v.eye].every(isFinite)) Object.assign(ME, v); })();
+  (() => { const v = api.keep("view3d3", null); if (v && [v.x, v.z, v.yaw, v.pitch, v.fov, v.eye].every(isFinite)) Object.assign(ME, v); })();
   if (matchMedia("(pointer:coarse)").matches) Object.assign(ME, { x: CENTRE.x, z: CENTRE.z, eye: EYE });
   function setFov() { camera.fov = ME.fov; camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
   setFov();
@@ -449,7 +455,7 @@ export default async function init(api) {
     return [THREE.MathUtils.clamp(x, -RX + ROOMR, RX - ROOMR), THREE.MathUtils.clamp(z, BZ + ROOMR, FZ - ROOMR)];
   }
   let saveT = 0;
-  const saveView = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem("view3d2", JSON.stringify(ME)); } catch (e) { /* full */ } }, 400); };
+  const saveView = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem("view3d3", JSON.stringify(ME)); } catch (e) { /* full */ } }, 400); };
   const tmp = new THREE.Vector3(), camDir = new THREE.Vector3();
   function applyCam() {
     camera.position.set(ME.x, ME.eye, ME.z);
@@ -788,6 +794,7 @@ export default async function init(api) {
   };
   api.three = three;
   try { (await import("./props3d.js" + new URL(import.meta.url).search)).default(api, three); } catch (e) { console.warn("props3d", e); }
+  try { (await import("./decor3d.js" + new URL(import.meta.url).search)).default(api, three); } catch (e) { console.warn("decor3d", e); }
 
   document.documentElement.classList.add("d3");
   await document.fonts.load('600 30px "EB Garamond"').catch(() => {});

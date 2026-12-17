@@ -57,7 +57,7 @@ async function start(api, t) {
   const SPOTS = {
     top() { const b = t.bookcase, a = t.anchors.bookcaseTop.position; return { p: new THREE.Vector3(b.x - b.w / 2 + 0.24, a.y - 0.025, b.z + 0.02), ry: Math.PI / 2, pose: "sleep_idle" }; },
     chair() { const x = -1.82, z = -0.22; return { p: new THREE.Vector3(x, surfaceY(x, z, 0.62), z), ry: 0.9, pose: "sleep_idle" }; },
-    rug() { return { p: new THREE.Vector3(-1.2, 0, 0.35), ry: -0.6, pose: "sleep_idle" }; },
+    rug() { return { p: new THREE.Vector3(-0.6, 0.012, -0.5), ry: -0.6, pose: "sleep_idle" }; },
   };
   // the floor point in front of a raised spot, from where he jumps
   function foot(s) {

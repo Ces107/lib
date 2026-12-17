@@ -36,3 +36,11 @@ Only the colour/albedo map was used; each file was resized, recoloured or filter
 - 3d/models/pigeon.glb ("Pigeon" low poly, FBX→GLB): CGTrader free download (Pigeon_Bird_Files), CGTrader Royalty Free licence
 - 3d/models/hourglass.glb ("Hour Glass" by Poly by Google, glass/sand restyled in code): https://poly.pizza/m/0nA658LJlU7, CC-BY 3.0
 - 3d/models/scissors.glb ("Scissors" by Rendercore, handles recoloured in code): https://poly.pizza/m/NLT4MQ8OH6, CC-BY 3.0
+- 3d/models/door.glb ("Door" by Quaternius): https://poly.pizza/m/a948jjnuaL, CC0 / public domain
+- 3d/models/rug.glb ("Oriental rug" by jeremy): https://poly.pizza/m/8-vPv5_yqKb, CC-BY 3.0
+- 3d/models/pendant.glb ("Light Ceiling" by Quaternius): https://poly.pizza/m/S3HkX8iTl2, CC0 / public domain
+- 3d/models/hatrack.glb ("Hat Rack" by Don Carson): https://poly.pizza/m/6QuAe-X7WG1, CC-BY 3.0
+- 3d/models/radiator.glb ("Radiator" by Poly by Google): https://poly.pizza/m/ftrnBGmhoFz, CC-BY 3.0
+- 3d/models/plant.glb ("House plant" by Poly by Google): https://poly.pizza/m/3qh9saogdJd, CC-BY 3.0 (meshopt, simplified)
+- 3d/models/fig.glb ("Rubber fig potted plant" by Poly by Google): https://poly.pizza/m/0Xbm2AznJWl, CC-BY 3.0 (meshopt, simplified)
+- 3d/models/smallcase.glb ("Little Bookcase" by Don Carson): https://poly.pizza/m/74tXfxoDB9b, CC-BY 3.0
