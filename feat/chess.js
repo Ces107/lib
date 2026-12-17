@@ -42,7 +42,11 @@ import { Chess } from "../vendor/chess/chess.js";
 // Dec 2026, owner's ask: he sees far (depth 7) but is so reckless that he ends up a ~1000 player. Any move
 // within 3 pawns of the best is playable, half the time an attacking move up to 6 pawns worse (wild
 // sacrifices), and the score barely counts against aggression. The notes above describe the old ~1500 settings.
-const DEPTH = 7, MULTIPV = 8, CONTEMPT = 100, TOL = 300, TOL_SLIP = 600, SLIP = 0.5, PER_CP = 150;
+// Then (same day): he judges each candidate by the INITIATIVE along the whole line Stockfish expects, not by
+// the first move: aggression() of each of his own moves in the next ~10 plies, the nearer the more it weighs.
+// He accepts any move down to 5 pawns of material if its attack is bigger; 3 pawns of material cost him only
+// as much as one check, so he gives material away for attacks that are not there: a reckless ~1000 player.
+const DEPTH = 7, MULTIPV = 8, CONTEMPT = 100, TOL = 500, TOL_SLIP = 800, SLIP = 0.25, PER_CP = 120, PLIES = 10;
 const MATE = 100000;
 const VAL = { p: 1, n: 3, b: 3.2, r: 5, q: 9, k: 0 };
 const FILES = "abcdefgh";
@@ -125,7 +129,21 @@ export function aggression(g, m) {
   }
 }
 
-// lines: [{uci, score}] from the side to move's point of view (centipawns, mate = +-(MATE - n)).
+// The attack a line keeps up: aggression of each of the cat's own moves along the expected line, decaying.
+export function initiative(g, pv) {
+  const c = new Chess(g.fen());
+  let sum = 0, w = 1;
+  for (let i = 0; i < Math.min(PLIES, pv.length); i++) {
+    const m = c.moves({ verbose: true }).find((x) => uciOf(x) === pv[i]);
+    if (!m) break;
+    if (i % 2 === 0) { sum += w * Math.max(-3, Math.min(12, aggression(c, m))); w *= 0.8; }
+    c.move({ from: m.from, to: m.to, promotion: m.promotion });
+    if (c.isGameOver()) break;
+  }
+  return sum;
+}
+
+// lines: [{uci, score, pv}] from the side to move's point of view (centipawns, mate = +-(MATE - n)).
 export function pickMove(g, lines, rnd = Math.random) {
   const legal = g.moves({ verbose: true });
   const by = new Map(legal.map((m) => [uciOf(m), m]));
@@ -134,7 +152,7 @@ export function pickMove(g, lines, rnd = Math.random) {
   for (const l of lines || []) {
     if (!l || seen.has(l.uci) || !by.has(l.uci) || !Number.isFinite(l.score)) continue;
     seen.add(l.uci);
-    L.push({ uci: l.uci, score: l.score, m: by.get(l.uci) });
+    L.push({ uci: l.uci, score: l.score, pv: l.pv || [l.uci], m: by.get(l.uci) });
   }
   if (!L.length) return null;
   L.sort((a, b) => b.score - a.score);
@@ -148,7 +166,7 @@ export function pickMove(g, lines, rnd = Math.random) {
   const cands = L.filter((l) => l.score >= best - TOL || (slip && l.a >= 3 && l.score >= best - TOL_SLIP));
   let pick = null, top = -Infinity;
   for (const l of cands) {
-    const v = l.a + (l.score - best) / PER_CP + (rnd() - 0.5) * 0.6;
+    const v = initiative(g, l.pv) + (l.score - best) / PER_CP + (rnd() - 0.5) * 0.6;
     if (v > top) { top = v; pick = l; }
   }
   if (pick.a < -20) {
@@ -184,10 +202,10 @@ export function makeEngine() {
   function line(l) {
     if (!job) return;
     if (l.startsWith("info ") && l.includes(" pv ") && l.includes(" score ") && !/bound/.test(l)) {
-      const mp = l.match(/ multipv (\d+)/), sc = l.match(/ score (cp|mate) (-?\d+)/), pv = l.match(/ pv (\S+)/);
+      const mp = l.match(/ multipv (\d+)/), sc = l.match(/ score (cp|mate) (-?\d+)/), pv = l.match(/ pv (.+)$/);
       if (!sc || !pv) return;
-      const v = +sc[2];
-      job.lines[mp ? +mp[1] : 1] = { uci: pv[1], score: sc[1] === "cp" ? v : v > 0 ? MATE - v : -MATE - v };
+      const v = +sc[2], moves = pv[1].trim().split(/\s+/);
+      job.lines[mp ? +mp[1] : 1] = { uci: moves[0], pv: moves, score: sc[1] === "cp" ? v : v > 0 ? MATE - v : -MATE - v };
     } else if (l.startsWith("bestmove")) {
       const j = job; job = null; clearTimeout(j.to);
       j.res({ bm: l.split(" ")[1], lines: Object.values(j.lines) });
