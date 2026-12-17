@@ -30,7 +30,7 @@ export default function decor(api, t) {
   fb(1.7, 0.05, 0.62, stone, 0, 0.025, 0.3);                    // hearth
   fb(1.04, 0.78, 0.04, soot, 0, 0.39, 0.02); fb(1.04, 0.02, 0.34, soot, 0, 0.055, 0.18);
   fb(0.02, 0.78, 0.34, soot, -0.51, 0.39, 0.18); fb(0.02, 0.78, 0.34, soot, 0.51, 0.39, 0.18);
-  fb(1.3, 1.7, 0.3, stone, 0, 1.92, 0.12);                      // chimney breast
+  fb(1.3, 1.7, 0.3, new THREE.MeshStandardMaterial({ color: "#3f4a42", roughness: 1 }), 0, 1.92, 0.12);   // chimney breast, wall-coloured
   const logM = new THREE.MeshStandardMaterial({ color: "#5a3a22", roughness: 0.9, flatShading: true });
   for (const [x, z, r] of [[-0.12, 0.16, 0.35], [0.12, 0.2, -0.3], [0, 0.12, 0.05]]) {
     const l = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.5, 6), logM); l.rotation.set(0, r, Math.PI / 2);

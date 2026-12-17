@@ -52,13 +52,20 @@ export default async function init(api) {
     const k = url + srgb;
     let t = TEX.get(k);
     if (!t) {
-      t = texL.load(url, () => invalidate(true));
+      const clones = [];
+      t = texL.load(url, () => { for (const c of clones) c.needsUpdate = true; clones.length = 0; invalidate(true); });
+      t.userData.clones = clones;
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.anisotropy = 4;
       if (srgb) t.colorSpace = THREE.SRGBColorSpace;
       TEX.set(k, t);
     }
-    if (repeat) { t = t.clone(); t.repeat.set(repeat[0], repeat[1]); }   // clones share the image source: it updates when loaded
+    if (repeat) {      // a copy sharing the image; until it has loaded it must not ask for an upload (three warns)
+      const c = new THREE.Texture(); c.source = t.source; c.wrapS = c.wrapT = THREE.RepeatWrapping; c.anisotropy = t.anisotropy; c.colorSpace = t.colorSpace;
+      c.repeat.set(repeat[0], repeat[1]);
+      if (t.image) c.needsUpdate = true; else if (t.userData.clones) t.userData.clones.push(c);
+      t = c;
+    }
     return t;
   }
   const GL = new Map();
@@ -160,6 +167,16 @@ export default async function init(api) {
   Object.assign(win.shadow.camera, { left: -3, right: 3, top: 2.5, bottom: -1.5, near: 0.1, far: 8 });
   win.shadow.bias = -0.0008; win.shadow.normalBias = 0.02; win.shadow.radius = 4;
   scene.add(win, win.target);
+  // the light through the window follows the real hour: cold morning, warm low sun at dusk, blue moonlight at night
+  const hemi = scene.children.find((o) => o.isHemisphereLight);
+  function sky() {
+    const d = new Date(), h = d.getHours() + d.getMinutes() / 60;
+    const K = h < 6.5 || h >= 21 ? ["#5d78b8", 0.35, "#8c98b8"] : h < 8.5 ? ["#ffc9a0", 0.7, "#d8c8b8"] : h < 17.5 ? ["#fff3e0", 1.0, "#d8d0c0"]
+      : h < 19.5 ? ["#ffb070", 0.8, "#e0c0a0"] : ["#8a7ab8", 0.5, "#a49cb8"];
+    win.color.set(K[0]); win.intensity = K[1]; if (hemi) hemi.color.set(K[2]);
+    invalidate();
+  }
+  sky(); setInterval(sky, 5 * 60 * 1000);
   const lamp = new THREE.SpotLight("#ffc77a", 14, 4.5, 0.95, 0.65, 1.6);
   lamp.castShadow = true; lamp.shadow.mapSize.set(small ? 512 : 1024, small ? 512 : 1024);
   lamp.shadow.bias = -0.0006; lamp.shadow.normalBias = 0.015; lamp.shadow.radius = 5;

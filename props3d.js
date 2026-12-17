@@ -53,6 +53,35 @@ export default function props(api, t) {
   const viewM = new THREE.MeshBasicMaterial({ map: t.texture(photo, { srgb: true }), toneMapped: false, color: "#e8e8e8" });
   const view = add(new THREE.PlaneGeometry(2.2, 1.76), viewM, 0, 0.05, -0.9); view.castShadow = view.receiveShadow = false;
   t.windowView = view;   // the window stream may swap view.material.map (photos, rain on the glass)
+  // weather on the glass (feat/window.js sets api.WEATHER): drops running down when it rains, flakes when it snows
+  const wxC = document.createElement("canvas"); wxC.width = 256; wxC.height = 512;
+  const wxT = new THREE.CanvasTexture(wxC); wxT.colorSpace = THREE.SRGBColorSpace; wxT.wrapT = THREE.RepeatWrapping;
+  const wxM = new THREE.MeshBasicMaterial({ map: wxT, transparent: true, depthWrite: false, opacity: 0.9 });
+  const wxP = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.12, H - 0.12), wxM); wxP.position.set(0, 0, -0.082); wxP.visible = false; win.add(wxP);
+  wxT.repeat.set(1, 0.5);
+  let wxKind = "", wxTick = 0;
+  function drawWx(kind) {
+    const g = wxC.getContext("2d"); g.clearRect(0, 0, 256, 512);
+    const r = api.rnd(7);
+    if (kind === "rain") for (let i = 0; i < 140; i++) {
+      const x = r() * 256, y = r() * 512, s = 1 + r() * 2.6;
+      g.fillStyle = "rgba(220,235,255,.45)"; g.beginPath(); g.ellipse(x, y, s * 0.8, s, 0, 0, 7); g.fill();
+      g.fillStyle = "rgba(255,255,255,.7)"; g.fillRect(x - s * 0.3, y - s * 0.5, 1, 1);
+      if (r() < 0.25) { g.strokeStyle = "rgba(220,235,255,.25)"; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y - s); g.lineTo(x + (r() - 0.5) * 3, y - s - 10 - r() * 30); g.stroke(); }
+    } else for (let i = 0; i < 110; i++) {
+      const x = r() * 256, y = r() * 512, s = 0.8 + r() * 2.2;
+      g.fillStyle = `rgba(255,255,255,${0.5 + r() * 0.4})`; g.beginPath(); g.arc(x, y, s, 0, 7); g.fill();
+    }
+    wxT.needsUpdate = true;
+  }
+  setInterval(() => {
+    const w = api.WEATHER, kind = w && w.snow ? "snow" : w && w.wet ? "rain" : "";
+    if (kind !== wxKind) { wxKind = kind; wxP.visible = !!kind; if (kind) drawWx(kind); t.invalidate(); }
+    if (!kind || document.hidden || api.READING) return;
+    const c = t.camera.getWorldDirection(new THREE.Vector3());
+    if (c.x > -0.3) return;     // the window is on the left wall: only move while you look that way
+    wxT.offset.y += kind === "snow" ? 0.004 : 0.0015 + (++wxTick % 7 === 0 ? 0.01 : 0); t.invalidate();
+  }, 100);
   t.windowGlass = glass;
   const winHit = add(new THREE.BoxGeometry(W + 0.2, H + 0.2, 0.3), new THREE.MeshBasicMaterial({ visible: false }), 0, 0, -0.05);
   winHit.castShadow = false;
@@ -232,6 +261,45 @@ export default function props(api, t) {
   add(B(CWm + 2 * fr, fr, 0.03), wood, 0, CHm / 2 + fr / 2, 0.015, board); add(B(CWm + 2 * fr, fr, 0.03), wood, 0, -CHm / 2 - fr / 2, 0.015, board);
   add(B(fr, CHm, 0.03), wood, -CWm / 2 - fr / 2, 0, 0.015, board); add(B(fr, CHm, 0.03), wood, CWm / 2 + fr / 2, 0, 0.015, board);
   const cards = new THREE.Group(); board.add(cards);
+  // things pinned for good: a postcard, a strike poster, a tram ticket, a pressed leaf (the notes go on top)
+  { const deco = new THREE.Group(); board.add(deco);
+    const cvTex = (w, h, draw) => { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h);
+      const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; return tx; };
+    const pinned = (map, w, h, x, y, rz, pinC = "#b8231c", alpha = false) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map, roughness: 0.85, transparent: alpha }));
+      m.position.set(x, y, 0.0128); m.rotation.z = rz; m.receiveShadow = true; deco.add(m);
+      const pin = new THREE.Mesh(new THREE.SphereGeometry(0.0065, 10, 8), new THREE.MeshStandardMaterial({ color: pinC, roughness: 0.3 }));
+      pin.position.set(x + Math.sin(-rz) * h * 0.42, y + Math.cos(rz) * h * 0.42, 0.021); pin.castShadow = true; deco.add(pin);
+    };
+    // postcard: one of the window photos with a white border
+    const img = new Image(); img.src = "assets/window/summer-dusk.jpg";
+    const pc = cvTex(300, 200, (g) => { g.fillStyle = "#f4efe2"; g.fillRect(0, 0, 300, 200); });
+    img.onload = () => { const g = pc.image.getContext("2d"); g.drawImage(img, 0, img.height * 0.15, img.width, img.height * 0.7, 10, 10, 280, 180); pc.needsUpdate = true; t.invalidate(); };
+    pinned(pc, 0.16, 0.107, -CWm / 2 + 0.12, CHm / 2 - 0.1, 0.08, "#2d5a92");
+    // strike poster
+    pinned(cvTex(200, 280, (g, w, h) => {
+      g.fillStyle = "#e6d9b8"; g.fillRect(0, 0, w, h); g.fillStyle = "#b3261e"; g.fillRect(0, 0, w, 120);
+      g.fillStyle = "#1c1a18"; g.beginPath(); g.moveTo(0, 120); g.lineTo(w, 60); g.lineTo(w, 120); g.fill();
+      g.fillStyle = "#f1e6cc"; g.font = "bold 44px Georgia, serif"; g.textAlign = "center"; g.fillText("HUELGA", w / 2, 60);
+      g.fillStyle = "#1c1a18"; g.font = "bold 30px Georgia, serif"; g.fillText("GENERAL", w / 2, 165);
+      g.font = "italic 17px Georgia, serif"; g.fillText("pan, trabajo", w / 2, 205); g.fillText("y libertad", w / 2, 227);
+      g.fillStyle = "#b3261e"; g.font = "bold 15px Georgia, serif"; g.fillText("1 DE MAYO", w / 2, 262);
+    }), 0.11, 0.154, CWm / 2 - 0.1, CHm / 2 - 0.12, -0.05);
+    // tram ticket
+    pinned(cvTex(240, 100, (g, w, h) => {
+      g.fillStyle = "#d9c47a"; g.fillRect(0, 0, w, h); g.strokeStyle = "#6b5a2a"; g.setLineDash([4, 3]); g.strokeRect(6, 6, w - 12, h - 12);
+      g.fillStyle = "#3a2f16"; g.font = "bold 20px Georgia, serif"; g.fillText("TRANVÍAS", 18, 36);
+      g.font = "14px Georgia, serif"; g.fillText("Billete sencillo · 15 cts.", 18, 62); g.font = "bold 22px Courier New, monospace"; g.fillText("Nº 048213", 18, 88);
+    }), 0.09, 0.0375, -CWm / 2 + 0.12, -CHm / 2 + 0.08, -0.12, "#c8961e");
+    // pressed leaf
+    pinned(cvTex(160, 220, (g) => {
+      g.clearRect(0, 0, 160, 220); g.fillStyle = "#a4572a"; g.beginPath(); g.moveTo(80, 10);
+      for (let i = 0; i <= 10; i++) { const a = -Math.PI / 2 + i / 10 * Math.PI * 2, r = i % 2 ? 50 : 72; g.lineTo(80 + Math.cos(a) * r * 0.9, 100 + Math.sin(a) * r); }
+      g.closePath(); g.fill(); g.strokeStyle = "#6e3414"; g.lineWidth = 2;
+      for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + (i - 2) * 0.7; g.beginPath(); g.moveTo(80, 120); g.lineTo(80 + Math.cos(a) * 60, 120 + Math.sin(a) * 70); g.stroke(); }
+      g.beginPath(); g.moveTo(80, 120); g.lineTo(84, 210); g.stroke();
+    }, ), 0.08, 0.11, CWm / 2 - 0.14, -CHm / 2 + 0.1, 0.35, "#ece4d2", true);
+  }
   const PINC = ["#b8231c", "#b8231c", "#b8231c", "#c8961e", "#2d5a92", "#2f6e46", "#ece4d2"];
   const paperM = new THREE.MeshStandardMaterial({ color: "#efe5cf", roughness: 0.9 });
   const threadM = new THREE.MeshStandardMaterial({ color: "#a8231a", roughness: 0.7 });

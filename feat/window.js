@@ -151,6 +151,7 @@ function setup(api, slot) {
     w.inten = w.wet ? Math.max(w.drizzle ? 0.25 : 0.45, Math.min(1.3, w.rain / 3 + (c === 65 || c === 82 ? 0.5 : 0) + (w.storm ? 0.4 : 0))) : 0;
     if (w.wet || w.snow) w.cover = Math.max(w.cover, 0.85);
     if (w.fog) w.cover = Math.max(w.cover, 0.6);
+    api.WEATHER = w;     // the 3D window (props3d.js) puts drops or flakes on its glass
     return w;
   }
 
