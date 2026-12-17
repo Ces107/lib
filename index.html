@@ -21,7 +21,7 @@ html { background:#1b201d; scrollbar-gutter:stable; }
 body { margin:0; min-height:100vh; color:#e9dfc8; font:16px/1.4 "EB Garamond", Georgia, serif; overflow-x:hidden;
   background:
     radial-gradient(ellipse at 50% 30%, transparent 30%, rgba(0,0,0,.55)),
-    repeating-linear-gradient(90deg, rgba(255,255,255,.022) 0 2px, transparent 2px 44px),
+    url("/assets/tex/wall.jpg") 0 0 / 512px,
     #1b201d; }
 html.reading, html.reading body { overflow:hidden; }
 body::after { content:""; position:fixed; inset:0; pointer-events:none; z-index:15;
@@ -51,6 +51,7 @@ body.deep #room, body.deep #desk { visibility:hidden; }
 .bk { position:relative; flex:none; width:var(--w); height:var(--h); margin-right:2px; z-index:2; color:var(--t);
   background-color:var(--c);
   background-image:linear-gradient(90deg, rgba(0,0,0,.42), rgba(255,255,255,.14) 22%, rgba(255,255,255,.04) 48%, rgba(0,0,0,.12) 75%, rgba(0,0,0,.45)), var(--cloth, none);
+  background-blend-mode:normal, multiply;
   border-radius:3px 3px 1px 1px; box-shadow:3px 0 5px rgba(0,0,0,.35);
   cursor:grab; touch-action:pan-y; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; outline:none;
   transform:translateY(var(--ly, 0px)) rotate(var(--pr, 0deg)) skewX(var(--ps, 0deg)); transform-origin:0 100%;
@@ -183,6 +184,7 @@ body.open #f, .hk #f { display:none; }
 .stf__outerShadow, .stf__innerShadow, .stf__hardShadow, .stf__hardInnerShadow { position:absolute; left:0; top:0; }
 .cv { overflow:hidden; color:var(--t); background-color:var(--c);
   background-image:linear-gradient(90deg, rgba(0,0,0,.4), rgba(255,255,255,.1) 2.5%, transparent 6%, transparent 94%, rgba(0,0,0,.2)), var(--cloth, none); }
+.cv, .cv.bc { background-blend-mode:normal, multiply; }
 .cv.bc { background-image:linear-gradient(270deg, rgba(0,0,0,.4), rgba(255,255,255,.1) 2.5%, transparent 6%), var(--cloth, none); }
 .cv .in { position:absolute; inset:7%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4%;
   padding:9%; text-align:center; border:1.5px solid currentColor; outline:.5px solid currentColor; outline-offset:-6px; }
@@ -236,7 +238,7 @@ body.open #mesa { display:block; }
   background:
     radial-gradient(ellipse at 50% 45%, transparent 35%, rgba(0,0,0,.6)),
     repeating-linear-gradient(90deg, rgba(0,0,0,.35) 0 2px, transparent 2px 120px),
-    var(--woodv, none), linear-gradient(#4a2f1b, #3a2414); }
+    url("/assets/tex/floor.jpg") 0 0 / 512px, #6c4314; }
 #stable { position:absolute; left:50%; top:50%; width:var(--D); height:var(--D); transform:translate(-50%, -50%); border-radius:50%;
   background:var(--woodh, none), radial-gradient(circle at 42% 38%, #a5734a, #7a4f30 55%, #4e311b);
   box-shadow:0 30px 60px rgba(0,0,0,.65), inset 0 0 0 calc(var(--D) * .02) rgba(0,0,0,.22), inset 0 3px 0 rgba(255,255,255,.14); }
@@ -379,6 +381,6 @@ body.open #mesa { display:block; }
 </div>
 
 <script src="vendor/page-flip.js?v=1"></script>
-<script type="module" src="app.js?v=20261217115154"></script>
+<script type="module" src="app.js?v=20261217115758"></script>
 </body>
 </html>

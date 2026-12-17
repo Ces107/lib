@@ -42,10 +42,13 @@ const noise = (id, freq, oct, matrix, seed = 1, type = "fractalNoise") =>
 const root = document.documentElement.style;
 root.setProperty("--grain", svgUrl(220, 220, noise("g", ".9", 3, "0 0 0 0 .32  0 0 0 0 .24  0 0 0 0 .12  0 0 0 .7 -.25")));
 root.setProperty("--fox", svgUrl(600, 600, noise("f", ".008", 3, "0 0 0 0 .55  0 0 0 0 .38  0 0 0 0 .15  0 0 0 .9 -.42", 3)));
-root.setProperty("--woodh", svgUrl(900, 260, noise("w", ".0028 .11", 4, "0 0 0 0 .08  0 0 0 0 .04  0 0 0 0 .01  0 0 0 1.5 -.5", 7)));
-root.setProperty("--woodv", svgUrl(260, 900, noise("v", ".11 .0028", 4, "0 0 0 0 .08  0 0 0 0 .04  0 0 0 0 .01  0 0 0 1.5 -.5", 9)));
-root.setProperty("--cloth", svgUrl(160, 160, noise("c", "1.1 .3", 2, "0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .55 -.15", 5)));
-root.setProperty("--leather", svgUrl(300, 300, noise("l", ".3", 4, "0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .5 -.14", 2)));
+
+// Photo textures (CC0, assets/CREDITS.md). Each variable is one or more background layers; the warm veil keeps
+// the walnut as light as the drawn version was.
+root.setProperty("--woodv", 'url("/assets/tex/walnut-v.jpg") 0 0 / 384px');
+root.setProperty("--woodh", 'linear-gradient(rgba(150,95,50,.38), rgba(150,95,50,.38)), url("/assets/tex/walnut-h.jpg") 0 0 / 512px');
+root.setProperty("--cloth", 'url("/assets/tex/cloth.jpg") 0 0 / 256px');
+root.setProperty("--leather", 'url("/assets/tex/leather.jpg") 0 0 / 384px');
 
 const rgb = (hex) => [1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255).toFixed(3));
 function marble(seed, cloth) {
