@@ -317,6 +317,19 @@ html.d3, html.d3 body { overflow:hidden; height:100%; }
 </style>
 </head>
 <body>
+<div id="cover" aria-hidden="true"><style>
+#cover { position:fixed; inset:0; z-index:100000; background:#1b201d; display:flex; align-items:center; justify-content:center; transition:opacity .8s ease; }
+#cover.out { opacity:0; pointer-events:none; }
+#cover .cd { position:relative; width:14px; height:64px; background:linear-gradient(90deg,#cdbf9c,#f6eed8 45%,#b9aa86); border-radius:2px; margin-top:40px; }
+#cover .cd::before { content:""; position:absolute; left:50%; top:-24px; width:12px; height:22px; margin-left:-6px; border-radius:50% 50% 45% 45% / 65% 65% 35% 35%;
+  background:radial-gradient(circle at 50% 75%, #fffbe8 0 20%, #ffd76e 45%, rgba(255,140,40,.7) 75%, transparent 80%); transform-origin:50% 100%; animation:cvf 1.6s ease-in-out infinite; }
+#cover .cd::after { content:""; position:absolute; left:50%; top:-70px; width:120px; height:120px; margin-left:-60px; border-radius:50%; background:radial-gradient(circle, rgba(255,190,100,.18), transparent 70%); animation:cvh 2.3s ease-in-out infinite; }
+#cover .bar { position:absolute; left:50%; bottom:22%; width:120px; margin-left:-60px; height:1px; background:rgba(255,230,190,.12); }
+#cover .bar i { display:block; height:100%; width:0; background:rgba(255,220,160,.6); transition:width .4s; }
+@keyframes cvf { 0%,100% { transform:scale(1,1) rotate(0); } 30% { transform:scale(.92,1.08) rotate(-3deg); } 60% { transform:scale(1.05,.95) rotate(2deg); } }
+@keyframes cvh { 50% { opacity:.6; } }
+</style><div class="cd"></div><div class="bar"><i></i></div></div>
+<script>setTimeout(function () { var c = document.getElementById("cover"); if (c) { c.classList.add("out"); setTimeout(function () { c.remove(); }, 900); } }, 20000);</script>
 
 <main id="room">
   <div id="wall"><div class="zone" data-slot="window"></div><div class="zone" data-slot="chess"></div><div class="zone" data-slot="cork"></div></div>
@@ -409,6 +422,6 @@ html.d3, html.d3 body { overflow:hidden; height:100%; }
 </div>
 
 <script src="vendor/page-flip.js?v=1"></script>
-<script type="module" src="app.js?v=20261217172018"></script>
+<script type="module" src="app.js?v=20261217173510"></script>
 </body>
 </html>

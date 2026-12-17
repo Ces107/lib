@@ -1507,7 +1507,7 @@ const api = {
 window.LECTURAS = api;
 
 const VER = new URL(import.meta.url).search;
-const FEATS = ["mail", "window", "seasons", "cat", "wear", "pen", "notes", "lens", "cut", "type", "timer", "board", "drawer", "chess", "books", "gramophone", "flame", "things3d"];
+const FEATS = ["mail", "window", "seasons", "cat", "wear", "pen", "notes", "lens", "cut", "type", "timer", "board", "drawer", "chess", "books", "gramophone", "flame", "things3d", "desk3d"];
 function loadFeatures() {
   for (const f of FEATS) {
     import(`./feat/${f}.js${VER}`).then((m) => {
@@ -1523,7 +1523,27 @@ if (history.state && (history.state.read || history.state.side || history.state.
 renderPiles();
 layout(false);
 // the 3D study first (features may mount things in it), then the features; without WebGL the DOM room stays
-import(`./scene3d.js${VER}`).then((m) => m.default(api)).catch((e) => console.warn("3d", e)).finally(loadFeatures);
+import(`./scene3d.js${VER}`).then((m) => m.default(api)).catch((e) => console.warn("3d", e)).finally(() => { loadFeatures(); coverUntilReady(); });
+// the loading cover (index.html) goes when the room, its furniture, books and props have drawn once
+function coverUntilReady() {
+  const c = document.getElementById("cover"); if (!c) return;
+  const out = () => { c.classList.add("out"); setTimeout(() => c.remove(), 900); };
+  const t = api.three; if (!t) { out(); return; }
+  const LM = t.THREE.DefaultLoadingManager, bar = c.querySelector(".bar i");
+  let seen = 0, quiet = 0, done = false;
+  const prev = LM.onProgress;
+  LM.onProgress = (u, a, n) => { seen = Math.max(seen, n); if (bar) bar.style.width = Math.round(100 * a / Math.max(1, n)) + "%"; quiet = 0; done = a >= n; if (prev) prev(u, a, n); };
+  const t0 = Date.now();
+  const iv = setInterval(() => {
+    quiet += 300;
+    // nothing new asked for 900 ms (and something was), or 15 s gone: draw a frame with it all, then lift the cover
+    if ((seen > 0 && quiet >= 900 && done) || Date.now() - t0 > 15000) {
+      clearInterval(iv); LM.onProgress = prev;
+      try { t.invalidate(true); } catch (e) { /* no room */ }
+      requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(out)));
+    }
+  }, 300);
+}
 const saved = localStorage.getItem("k");
 if (saved) {
   start(ub(saved), true).catch((err) => {
