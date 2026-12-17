@@ -53,7 +53,10 @@ import { Chess } from "../vendor/chess/chess.js";
 // cheaper or undefended, likes his pieces defended and tucked behind his pawns. Score still counts a lot
 // (PER_CP 25), so he stays a strong player who squeezes slowly. aggression() and initiative() are unused now.
 // Owner, same day: he considers moves up to 4 pawns worse than the best; keeping every piece alive comes first.
-const DEPTH = 12, MULTIPV = 8, CONTEMPT = 40, TOL = 400, PER_CP = 100, PLIES = 10;
+// Then: even more defensive. His own pieces are worth three times their value (a pawn of his = a knight),
+// and every piece of his the expected line loses in the next 20 plies counts against the move at that price.
+const DEPTH = 18, MULTIPV = 8, CONTEMPT = 40, TOL = 400, PER_CP = 100, PLIES = 20;
+const OWN = { p: 3, n: 9, b: 9.6, r: 15, q: 27, k: 0 };
 const MATE = 100000;
 const VAL = { p: 1, n: 3, b: 3.2, r: 5, q: 9, k: 0 };
 const FILES = "abcdefgh";
@@ -166,9 +169,9 @@ export function caution(g, m) {
       const att = g.attackers(c.square, them), def = g.attackers(c.square, me).length;
       if (att.length) {
         const cheapest = Math.min(...att.map((s) => VAL[(g.get(s) || {}).type] ?? 99));
-        if (!def) a -= 3 * VAL[c.type];
-        else if (cheapest < VAL[c.type]) a -= 2 * (VAL[c.type] - cheapest);
-        else a -= 0.4;
+        if (!def) a -= 3 * OWN[c.type];
+        else if (cheapest < VAL[c.type]) a -= 2 * (OWN[c.type] - cheapest);
+        else a -= 1.2;
       }
       if (def) a += 0.15;
       if (c.type !== "p") {
@@ -180,6 +183,20 @@ export function caution(g, m) {
   } finally {
     g.undo();
   }
+}
+
+// Own material the expected line gives up over the next PLIES plies, at his inflated prices.
+export function lossAlong(g, pv) {
+  const c = new Chess(g.fen()), me = c.turn();
+  let lost = 0;
+  for (let i = 0; i < Math.min(PLIES, pv.length); i++) {
+    const m = c.moves({ verbose: true }).find((x) => uciOf(x) === pv[i]);
+    if (!m) break;
+    if (m.captured && m.color !== me) lost += OWN[m.captured];
+    c.move({ from: m.from, to: m.to, promotion: m.promotion });
+    if (c.isGameOver()) break;
+  }
+  return lost;
 }
 
 // lines: [{uci, score, pv}] from the side to move's point of view (centipawns, mate = +-(MATE - n)).
@@ -204,7 +221,7 @@ export function pickMove(g, lines, rnd = Math.random) {
   const cands = L.filter((l) => l.score >= best - TOL);
   let pick = null, top = -Infinity;
   for (const l of cands) {
-    const v = l.a + (l.score - best) / PER_CP + (rnd() - 0.5) * 0.2;
+    const v = l.a - lossAlong(g, l.pv) + (l.score - best) / PER_CP + (rnd() - 0.5) * 0.2;
     if (v > top) { top = v; pick = l; }
   }
   return { ...pick, best };
@@ -256,7 +273,7 @@ export function makeEngine() {
       return new Promise((res, rej) => {
         if (dead) { rej(new Error("dead")); return; }
         fail(new Error("replaced"));
-        job = { res, rej, lines: {}, to: setTimeout(() => send("stop"), 6000) };
+        job = { res, rej, lines: {}, to: setTimeout(() => send("stop"), 9000) };
         send("position fen " + fen);
         send("go depth " + DEPTH);
       });
