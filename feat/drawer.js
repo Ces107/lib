@@ -281,7 +281,7 @@ export default function init(api) {
     el.innerHTML = '<div class="dw-back"></div><div class="dw-stage"><div class="dw-drawer"><div class="dw-tray">' +
       '<i class="dw-pencil"></i><i class="dw-clip"></i>' +
       '<div class="dw-bundle"><i class="dw-s3"></i><i class="dw-s2"></i>' +
-      `<div class="dw-top"><b>INDUSTRIAL SOCIETY<br>AND ITS FUTURE</b><div class="dw-lines">${lines}</div><i class="dw-ring"></i></div>` +
+      `<div class="dw-top"><b>ANSPRACHE DER ZENTRAL-<br>BEHÖRDE AN DEN BUND</b><div class="dw-lines">${lines}</div><i class="dw-ring"></i></div>` +
       '<i class="dw-tw1"></i><i class="dw-tw2"></i><i class="dw-knot"></i></div>' +
       `</div><div class="dw-face"><div class="dw-esc">${escSVG()}<div class="dw-lock" style="--a:90deg">${bowSVG()}</div></div></div></div></div>`;
     document.body.append(el);
@@ -313,20 +313,20 @@ export default function init(api) {
     try {
       const { bytes, n } = await getBytes();
       if (api.READING || api.SIDE || api.BUSY) return;
-      api.openBook({ c: "X1", a: AUTHOR, o: TITLE, y: "1995", p: [n, 595, 842], virtual: true }, { bytes });
+      api.openBook({ c: "X1", a: AUTHOR, o: TITLE, y: "1850", p: [n, 595, 842], virtual: true }, { bytes });
     } catch (e) { console.error(e); }
   }
 
   // ---------- the typed manifesto ----------
   // The text is the owner's own copy, kept encrypted like the books (f/X1.bin, made with tools/seal-text.mjs
   // from a plain .txt: first line the title, blank lines between paragraphs, short ALL-CAPS lines are headings).
-  const AUTHOR = "FC", TITLE = "Industrial Society and Its Future";
+  const AUTHOR = "Karl Marx, Friedrich Engels", TITLE = "Ansprache der Zentralbehörde an den Bund";
   async function loadText() {
     const raw = new TextDecoder().decode(await api.fetchPdf("X1", () => {}));
     const blocks = raw.replace(/\r/g, "").split(/\n\s*\n/).map((b) => b.replace(/\s*\n\s*/g, " ").trim()).filter(Boolean);
     const out = [];
     blocks.forEach((b, i) => {
-      if (i === 0) { out.push(["t", b.toUpperCase()], ["sp"], ["c", "by FC"], ["sp"], ["sp"]); return; }
+      if (i === 0) { out.push(["t", b.toUpperCase()], ["sp"], ["c", "(März 1850)"], ["sp"], ["sp"]); return; }
       if (b.length < 70 && b === b.toUpperCase()) out.push(["h", b]); else out.push(["p", b]);
     });
     return out;
