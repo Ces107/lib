@@ -562,8 +562,14 @@ function paperize(c, src, x, n) {
 }
 
 async function draw(p, tok) {
-  if (p.classList.contains("torn")) { p._done = true; return; }
-  const n = Number(p.dataset.pdf);
+  let n = Number(p.dataset.pdf);
+  if (p.classList.contains("torn")) {
+    // a torn page shows, through the gap, the page that lies under it: the next one on the same side of the
+    // spread (two on in a spread, one on in single-page view), skipping pages torn too
+    const torn = tornPages(READING.c), step = !G.land ? 1 : n % 2 ? 2 : -2;
+    do n += step; while (torn.has(n));
+    if (n < 1 || n > N) { p._done = true; return; }
+  }
   try {
     const page = await doc.getPage(n);
     if (tok !== TOK) return;
@@ -579,6 +585,7 @@ async function draw(p, tok) {
     paperize(c, off, READING, n);
     off.width = 0;
     p._done = true;
+    if (p.classList.contains("torn")) return;
     emit("drawn", { el: p, n, page, x: READING });
     return;
   } catch (err) {
@@ -887,6 +894,7 @@ function tear(idx, dir) {
     th: src && src.width ? snapshot(src, 240, Math.round(240 * rect.h / rect.w)).toDataURL("image/jpeg", 0.72) : null,
   });
   page.classList.add("torn");
+  page._done = false; setTimeout(pump, 400);
   SFX.rip(); buzz([8, 30, 14]);
   emit("tear", { x, n: Number(page.dataset.pdf), el: page });
   const fly = document.createElement("div");

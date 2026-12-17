@@ -207,9 +207,10 @@ body.open #f, .hk #f { display:none; }
 
 /* torn pages: the stub left in the book, the sheet that flies off */
 .pg.torn { background:none !important; }
-.pg.torn > * { display:none !important; }
+.pg.torn > *:not(canvas) { display:none !important; }
+.pg.torn > canvas { filter:brightness(.9); }
 .pg.torn::after { background:none !important; }
-.pg.torn::before { content:""; position:absolute; top:0; bottom:0; width:11%; background-color:var(--paper, #efe5cf); background-image:var(--grain, none); }
+.pg.torn::before { z-index:1; content:""; position:absolute; top:0; bottom:0; width:11%; background-color:var(--paper, #efe5cf); background-image:var(--grain, none); }
 .pg.torn.--right::before { left:0; clip-path:var(--stub-r); }
 .pg.torn.--left::before { right:0; clip-path:var(--stub-l); }
 .tornfly { position:absolute; z-index:7; pointer-events:none; }
@@ -381,6 +382,6 @@ body.open #mesa { display:block; }
 </div>
 
 <script src="vendor/page-flip.js?v=1"></script>
-<script type="module" src="app.js?v=20261217120139"></script>
+<script type="module" src="app.js?v=20261217121608"></script>
 </body>
 </html>
