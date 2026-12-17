@@ -1,6 +1,6 @@
 // Bakunin, the cat: black-and-white tuxedo, green eyes, white chest and socks, plump, smug.
-// He sleeps curled in front of the book you have ignored longest, and that book cannot be taken while he lies
-// there. Stroke him (rub back and forth over him) and he purrs, stretches, yawns and goes to lie on the next
+// He sleeps curled in front of the book you have ignored longest; a tap on him, or reaching for that book,
+// makes him get up and move on. Stroke him (rub back and forth over him) and he purrs, stretches, yawns and goes to lie on the next
 // most-ignored book; a tap only makes him flick an ear. Once a visit, when the room has been left alone for a
 // while, he gets up, walks along the shelf and knocks a book onto the desk mat, open at some page: tap it to read
 // there. Left alone, it goes back to its place.
@@ -330,7 +330,7 @@ ${leg(36, false, "nb")}${leg(67, false, "nf")}
   const up = safe((e) => {
     const d = DOWN; if (!d || e.pointerId !== d.id) return;
     DOWN = null;
-    if (e.type === "pointerup" && d.moved < 6 && performance.now() - d.t < 500 && sleeping()) flick();
+    if (e.type === "pointerup" && d.moved < 6 && performance.now() - d.t < 500 && sleeping()) wake();
   });
   cat.addEventListener("pointerup", up);
   cat.addEventListener("pointercancel", up);
@@ -363,10 +363,9 @@ ${leg(36, false, "nb")}${leg(67, false, "nf")}
     const b = t.closest(".bk");
     return !!b && b.dataset.c === ON && caseEl.contains(b);
   };
-  addEventListener("pointerdown", (e) => { if (covers(e.target)) { e.stopPropagation(); flick(); } }, true);
-  addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && covers(e.target)) { e.stopPropagation(); e.preventDefault(); flick(); }
-  }, true);
+  // Reaching for the book he lies on wakes him: he moves off and the book can be taken.
+  addEventListener("pointerdown", (e) => { if (covers(e.target)) wake(); }, true);
+  addEventListener("keydown", (e) => { if (e.key === "Enter" && covers(e.target)) wake(); }, true);
 
   // ---------- once a visit: a book onto the desk ----------
   const NEED = (20 + Math.random() * 40) * 1000;
