@@ -40,7 +40,8 @@ body.deep #room, body.deep #desk { visibility:hidden; }
   box-shadow:0 6px 10px rgba(0,0,0,.5); }
 .shelf { position:relative; height:var(--sh);
   background:linear-gradient(180deg, rgba(0,0,0,.6), rgba(0,0,0,.12) 28%, transparent 62%, rgba(0,0,0,.28)), var(--woodv, none), #2b1b10; }
-.row { position:absolute; left:var(--pad); right:var(--pad); bottom:13px; display:flex; align-items:flex-end; }
+.row { position:absolute; left:var(--pad); right:var(--pad); bottom:13px; display:flex; align-items:flex-end;
+  clip-path:inset(-80px -2px 0 -2px); }   /* a book can never show outside its own shelf */
 .plank { position:absolute; left:0; right:0; bottom:0; height:16px; z-index:1;
   background:linear-gradient(180deg, #a0704a 0 2px, #7a4f30 3px, #5e3c22 60%, #462c18), var(--woodh, none);
   box-shadow:0 8px 12px -2px rgba(0,0,0,.6); }
@@ -382,6 +383,6 @@ body.open #mesa { display:block; }
 </div>
 
 <script src="vendor/page-flip.js?v=1"></script>
-<script type="module" src="app.js?v=20261217121626"></script>
+<script type="module" src="app.js?v=20261217121942"></script>
 </body>
 </html>

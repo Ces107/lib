@@ -1301,7 +1301,7 @@ setInterval(() => {
   for (const row of caseEl.querySelectorAll(".row")) {
     const rr = row.getBoundingClientRect();
     for (const b of row.children) {
-      if (!b.classList.contains("bk") || leaning.has(b) || FREE.has(b.dataset.c) || b.getAnimations().length) continue;
+      if (!b.classList.contains("bk") || leaning.has(b) || FREE.has(b.dataset.c) || b.getAnimations().some((x) => x.playState === "running" && isFinite(x.effect?.getComputedTiming().endTime))) continue;
       const r = b.getBoundingClientRect();
       const off = r.left < rr.left - 3 || r.bottom > rr.bottom + 2 || r.bottom < rr.bottom - 16 || b.style.transform || b.style.translate || b.style.rotate;
       const stray = !b.classList.contains("out") && (b.classList.contains("lean") || b.style.getPropertyValue("--pr"));
