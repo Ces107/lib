@@ -10,6 +10,7 @@ export default function props(api, t) {
 .d3 #wall, .d3 #wall * { visibility:hidden !important; }
 .d3 #mesa .pile { visibility:hidden; }
 .d3 .dw-dkey { opacity:0 !important; pointer-events:none !important; }
+.d3 .dw-esc > svg { opacity:0; }
 .d3 .ss-desk { display:none !important; }
 .d3 #desk.m3d { pointer-events:none !important; }
 .d3 #desk > * { pointer-events:auto; }
@@ -86,6 +87,11 @@ export default function props(api, t) {
   add(B(0.012, DH - 0.01, DD), wood, DW / 2 - 0.02, -0.003, -0.02 - DD / 2, drawer);
   add(B(DW - 0.04, 0.008, DD), wood, 0, -DH / 2 + 0.006, -0.02 - DD / 2, drawer);
   add(B(DW - 0.04, DH - 0.01, 0.012), wood, 0, -0.003, -0.02 - DD, drawer);
+  // brass keyhole plate on the front (the DOM one stays only as the invisible drop target for the key)
+  { const brass = new THREE.MeshStandardMaterial({ color: "#c9a04e", metalness: 0.9, roughness: 0.3 });
+    const pl = add(new THREE.CylinderGeometry(0.014, 0.014, 0.003, 20), brass, 0, 0.004, 0.0015, drawer); pl.rotation.x = Math.PI / 2; pl.scale.set(0.8, 1, 1.1);
+    const kh = add(new THREE.CylinderGeometry(0.0035, 0.0035, 0.002, 12), new THREE.MeshBasicMaterial({ color: "#120c07" }), 0, 0.007, 0.0032, drawer); kh.rotation.x = Math.PI / 2;
+    const sl = add(B(0.0026, 0.009, 0.002), kh.material, 0, 0.0015, 0.0032, drawer); pl.castShadow = kh.castShadow = sl.castShadow = false; }
   const papers = add(B(0.2, 0.025, 0.28), new THREE.MeshStandardMaterial({ color: "#ece3cc", roughness: 0.9 }), 0, -DH / 2 + 0.022, -0.2, drawer);
   papers.castShadow = false;
   const dark = add(B(DW + 0.006, DH + 0.006, 0.004), new THREE.MeshBasicMaterial({ color: "#0b0705" }), 0, 0, -0.021);  // the slot in the apron
@@ -296,12 +302,62 @@ export default function props(api, t) {
     for (let i = 0; i < p.count; i++) { const x = p.getX(i) + 0.074, u = Math.max(0, x - 0.1); p.setY(i, curl * u * u * 40); }
     g.computeVertexNormals(); return g;
   }
+  // what is written on each sheet: the page thumbnail the side table already keeps (made here if missing, for the
+  // top few sheets only), a typed sheet's text, else plain paper. One small texture per item, cached.
+  const FACES = new Map();
+  let making = false;
+  const queue = [];
+  function faceM(it) {
+    if (!it) return sheetM;
+    const th = it.th || it.tb, key = it.id + "|" + (th ? th.length : 0) + "|" + (it.text ? it.text.length : 0);
+    if (FACES.has(key)) return FACES.get(key);
+    let mat = sheetM;
+    if (th) {
+      const tex = new THREE.TextureLoader().load(th, () => t.invalidate(true)); tex.colorSpace = THREE.SRGBColorSpace;
+      mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.92, side: THREE.DoubleSide });
+    } else if (it.text) {
+      const c = document.createElement("canvas"); c.width = 181; c.height = 256;
+      const g = c.getContext("2d"); g.fillStyle = "#f3ead6"; g.fillRect(0, 0, c.width, c.height);
+      g.fillStyle = "#2a2522"; g.font = "9px Courier New, monospace";
+      String(it.text).split("\n").slice(0, 24).forEach((l, i) => g.fillText(l.slice(0, 30), 12, 18 + i * 9.6));
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+      mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.92, side: THREE.DoubleSide });
+    } else if ((it.k || "page") === "page" && it.c && it.p) {
+      if (!queue.includes(it)) queue.push(it);
+      setTimeout(makeThumbs, 400);
+      return sheetM;
+    }
+    FACES.set(key, mat);
+    return mat;
+  }
+  async function makeThumbs() {
+    if (making) return; making = true;
+    let did = false;
+    while (queue.length) {
+      const it = queue.shift();
+      if (it.th) continue;
+      try {
+        const page = await (await api.pjsDoc(it.c)).getPage(it.p);
+        const v1 = page.getViewport({ scale: 1 }), vp = page.getViewport({ scale: 200 / v1.width });
+        const c = document.createElement("canvas"); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
+        await page.render({ canvas: c, viewport: vp }).promise;
+        it.th = c.toDataURL("image/jpeg", 0.7); did = true;
+      } catch (e) { console.warn("sheet face", e); }
+    }
+    making = false;
+    if (did) { try { api.saveItems(); } catch (e) { /* full */ } renderPile(); }
+  }
+  // tap the pile: the side table, where the sheets are read, stapled and given to the pigeon
+  const pileHit = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.06, 0.32), new THREE.MeshBasicMaterial({ visible: false }));
+  scene.add(pileHit);
+  t.addPickable(pileHit, { tap() { const m = document.getElementById("mesa"); if (m) m.click(); } });
   function renderPile() {
+    pileHit.position.set(t.side.x, t.side.top + 0.03, t.side.z); pileHit.visible = (api.items || []).length > 0;
     for (const o of [...pile.children]) { o.geometry.dispose(); pile.remove(o); }
     const n = Math.min((api.items || []).length, 24), sd = t.side;
     for (let i = 0; i < n; i++) {
       const it = api.items[api.items.length - n + i], r = api.rnd(api.hash((it && it.id) || String(i)));
-      const m = new THREE.Mesh(sheetGeo(i === n - 1 ? 0.5 : r() * 0.25), sheetM);
+      const m = new THREE.Mesh(sheetGeo(i === n - 1 ? 0.5 : r() * 0.25), i >= n - 6 ? faceM(it) : sheetM);
       m.position.set(sd.x + (r() - 0.5) * 0.05, sd.top + 0.001 + i * 0.0011, sd.z + (r() - 0.5) * 0.05);
       m.rotation.y = (r() - 0.5) * 0.8; m.castShadow = m.receiveShadow = true; pile.add(m);
     }
