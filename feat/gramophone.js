@@ -162,11 +162,50 @@ export default function init(api) {
     if (cur.trim()) out.push(cur);
     return out.flatMap((c) => c.length > 300 ? c.match(/.{1,280}(\s|$)/g) : [c]);
   }
+  // A page is read as lines, so whole pages that are not the book's text (contents, copyright/credits) and lines that
+  // are not prose (tables, page numbers, running heads) can be left out.
+  const TOC_HEAD = /^\s*(índice|indice|sumario|contenidos?|tabla de contenidos?|table of contents|contents|index)\b/i;
+  const LEGAL = /©|copyright|\bisbn\b|dep[oó]sito legal|todos los derechos|reservados|creative commons|licencia|\bedita\b|editorial|impreso en|imprenta|maquetaci[oó]n|dise[ñn]o de (la )?(portada|cubierta)|primera edici[oó]n|\bedici[oó]n\b|printed in|all rights reserved|published by|traducci[oó]n de/gi;
+  let heads = [];
   async function pageText(n) {
     const d = api.doc; if (!d || n < 1 || n > api.N) return null;
     const p = await d.getPage(n);
     const tc = await p.getTextContent();
-    return speakable(tc.items.map((i) => i.str + (i.hasEOL ? " " : "")).join("").replace(/-\s+(?=[a-záéíóúñ])/g, "").replace(/\s+/g, " ").trim());
+    // group the text pieces into lines by their baseline
+    const rows = [];
+    for (const it of tc.items) {
+      if (!it.str || !it.str.trim()) continue;
+      const y = it.transform[5], x = it.transform[4], h = Math.abs(it.transform[3]) || 10;
+      let r = rows.find((r) => Math.abs(r.y - y) < h * 0.5);
+      if (!r) { r = { y, h, parts: [] }; rows.push(r); }
+      r.parts.push({ x, w: it.width || 0, s: it.str });
+    }
+    rows.sort((a, b) => b.y - a.y);
+    const lines = rows.map((r) => {
+      r.parts.sort((a, b) => a.x - b.x);
+      let gaps = 0, t = "";
+      r.parts.forEach((q, k) => { if (k) { const g = q.x - (r.parts[k - 1].x + r.parts[k - 1].w); if (g > r.h * 2) gaps++; t += g > r.h * 0.15 ? " " : ""; } t += q.s; });
+      return { t: t.replace(/\s+/g, " ").trim(), gaps };
+    }).filter((l) => l.t);
+    if (!lines.length) return "";
+    const all = lines.map((l) => l.t).join(" ");
+    // whole pages to skip: contents (a heading, or most lines ending in a page number) and copyright/credits pages
+    const numEnd = lines.filter((l) => /(\.{2,}|…|\s)\s*\d{1,4}$/.test(l.t)).length;
+    if (lines.slice(0, 4).some((l) => TOC_HEAD.test(l.t)) && numEnd >= 2) return "";
+    if (lines.length >= 5 && numEnd / lines.length > 0.35) return "";
+    const legal = (all.match(LEGAL) || []).length;
+    if (legal >= 3 || (legal >= 2 && all.length < 1500)) return "";
+    // lines to skip: page numbers, running heads (the same first/last line as on other pages), table rows
+    const prev = new Set(heads); heads = [...heads, lines[0].t, lines[lines.length - 1].t].slice(-8);   // heads of the last 4 pages
+    const keep = lines.filter((l, k) => {
+      const t = l.t, digits = (t.match(/\d/g) || []).length, letters = (t.match(/\p{L}/gu) || []).length;
+      if (/^[\divxlcIVXLC]{1,6}$/.test(t) || t.length <= 2) return false;
+      if ((k === 0 || k === lines.length - 1) && prev.has(t)) return false;
+      if (digits > letters) return false;
+      if (l.gaps >= 2 && (digits / Math.max(1, t.length) > 0.15 || t.split(" ").length <= l.gaps * 3)) return false;
+      return true;
+    });
+    return speakable(keep.map((l) => l.t).join(" ").replace(/-\s+(?=[a-záéíóúñ])/g, ""));
   }
   // What a voice must not read aloud: separator lines (____, ----, ****, ····), links, and loose symbols. Real
   // punctuation stays only as pauses: dashes and bullets become commas, brackets and quotes go.
