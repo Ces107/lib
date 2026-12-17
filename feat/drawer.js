@@ -281,7 +281,7 @@ export default function init(api) {
     el.innerHTML = '<div class="dw-back"></div><div class="dw-stage"><div class="dw-drawer"><div class="dw-tray">' +
       '<i class="dw-pencil"></i><i class="dw-clip"></i>' +
       '<div class="dw-bundle"><i class="dw-s3"></i><i class="dw-s2"></i>' +
-      `<div class="dw-top"><b>LA PUERTA QUE SE ABRE SOLA<br>Y SUS CONSECUENCIAS</b><div class="dw-lines">${lines}</div><i class="dw-stamp">RESERVADO</i><i class="dw-ring"></i></div>` +
+      `<div class="dw-top"><b>INDUSTRIAL SOCIETY<br>AND ITS FUTURE</b><div class="dw-lines">${lines}</div><i class="dw-ring"></i></div>` +
       '<i class="dw-tw1"></i><i class="dw-tw2"></i><i class="dw-knot"></i></div>' +
       `</div><div class="dw-face"><div class="dw-esc">${escSVG()}<div class="dw-lock" style="--a:90deg">${bowSVG()}</div></div></div></div></div>`;
     document.body.append(el);
@@ -318,54 +318,19 @@ export default function init(api) {
   }
 
   // ---------- the typed manifesto ----------
-  const AUTHOR = "Comité de Resistencia Analógica", TITLE = "La puerta que se abre sola y sus consecuencias";
-  const TEXT = [
-    ["t", "LA PUERTA QUE SE ABRE SOLA"], ["t", "Y SUS CONSECUENCIAS"], ["sp"],
-    ["c", "Manifiesto del Comité de Resistencia Analógica"], ["c", "Puerto de Sagunto"], ["sp"], ["sp"],
-    ["e", "«The Industrial Revolution and its consequences have been a disaster for the human race.»"],
-    ["ea", "— T. J. Kaczynski, 1995"], ["sp"],
-    ["h", "I. INTRODUCCIÓN"],
-    ["p", "1. La puerta automática y sus consecuencias han sido un desastre para el vecino del Puerto. Lo decimos con todo el respeto que nos merece la cita de arriba, que apunta bastante más alto. Nosotros preferimos empezar por lo que tenemos delante, y lo que tenemos delante, casi siempre, es una puerta que se abre sola."],
-    ["p", "2. Antes uno llegaba a una puerta, leía si ponía EMPUJE o TIRE, se equivocaba y volvía a intentarlo. En ese pequeño esfuerzo había una decisión. Hoy la puerta decide por nosotros y se abre antes de que hayamos acabado de pensar si queríamos entrar."],
-    ["p", "3. Este Comité se reúne los jueves desde hace once inviernos en la trastienda de una mercería que no vamos a nombrar. Somos siete, ocho cuando viene el cuñado de Amparo. Ninguno ha estudiado sociología, pero todos hemos estado en la cola de una caja de autocobro con un bote de garbanzos que la máquina no reconoce, y eso enseña bastante."],
-    ["p", "4. Sabemos que se nos llamará exagerados. A los primeros que se quejaron del amianto también se lo llamaron."],
-    ["h", "II. LA PUERTA"],
-    ["p", "5. Una puerta que se abre sola no distingue entre quien entra a comprar pan y quien pasa por delante. Se abre igual para los dos, con la misma prisa, y luego se queda un rato abierta mirando a la calle como si esperase a alguien más."],
-    ["p", "6. Hemos medido con un cronómetro de cocina lo que tarda en cerrarse la del {ambualtorio} ambulatorio: nueve segundos. En enero son nueve segundos de aire frío cada vez que alguien se acerca a mirar el horario. Multiplíquese por los pacientes de un martes."],
-    ["p", "7. Se dirá que hay quien la necesita, y es verdad. Para esos casos el Comité no tiene nada que objetar y hasta lo votó a favor, con una abstención. Nuestra queja es con los demás, que podemos empujar y no empujamos."],
-    ["h", "III. EL LAVAVAJILLAS"],
-    ["p", "8. En las casas del Puerto se fregaba después de comer, y mientras se fregaba se hablaba. Junto a un fregadero se han arreglado herencias y se han anunciado embarazos. El lavavajillas cerró esa conversación con una puerta abatible y un pitido."],
-    ["p", "9. Además no friega. Todo el mundo enjuaga antes los platos, de modo que el aparato repasa lo que ya está limpio y se cobra la luz. A un empleado que hiciera eso no le renovaríamos el contrato."],
-    ["h", "IV. LA CAJA DE AUTOCOBRO"],
-    ["p", "10. Es la primera máquina de la historia que nos pone a trabajar gratis para la empresa y encima nos riñe. «Artículo inesperado en la zona de embolsado.» En una barra de pan no hay nada inesperado. Lo inesperado es ver a una señora de ochenta y tantos pidiéndole perdón a una pantalla."],
-    ["p", "11. Cada socio, al pasar por caja, elegirá la cola con persona aunque sea la larga. La espera es el precio y lo pagamos con gusto."],
-    ["h", "V. LOS GRUPOS DE MENSAJES"],
-    ["p", "12. El grupo de la familia, el de los padres del colegio, el de la escalera, el de la peña. Nadie ha pedido entrar en ninguno. Uno entra como se entra en una corriente de agua, y cuando quiere salir ya está mar adentro."],
-    ["p", "13. En un grupo nadie habla con nadie. Se deja un mensaje en mitad de una plaza vacía y se espera a ver quién pasa. Luego aparecen los dos tics azules, que es la manera moderna de decirte que te han oído y que no piensan contestar."],
-    ["p", "14. El presidente de nuestra comunidad mandó en marzo un audio de siete minutos sobre el ascensor. Lo escuchamos entero, de pie, en la cocina. No volverá a ocurrir."],
-    ["h", "VI. LOS ALTAVOCES QUE ESCUCHAN"],
-    ["p", "15. Hay en muchas cocinas un cilindro que oye todo lo que se dice y contesta cuando le parece. Antes eso era la suegra, y la suegra por lo menos se iba a su casa a las diez."],
-    ["p", "16. Ningún miembro de este Comité ha pronunciado en voz alta el nombre de uno de esos aparatos. Recomendamos no hacerlo ni en broma. No sabemos qué pasaría y preferimos seguir sin saberlo."],
-    ["h", "VII. EL PATINETE ELÉCTRICO"],
-    ["p", "17. El patinete eléctrico ha traído al paseo marítimo algo que no había: el silencio peligroso. La bicicleta suena y el que la lleva resopla. El patinete llega sin avisar, a veinticinco por hora, con un muchacho encima muy tieso, como si lo sacaran en procesión."],
-    ["p", "18. Hemos observado que nadie que va en patinete mira el mar. Lo dejamos aquí para que cada cual saque sus conclusiones."],
-    ["h", "VIII. LO QUE PROPONEMOS"],
-    ["p", "19. Volver al ábaco. La mayoría de nosotros no lo ha usado nunca, así que nostalgia no puede ser. En un ábaco la cuenta se ve: las bolas están ahí, y si alguien se equivoca se ve dónde. Con una calculadora nadie ha sabido nunca dónde se equivocó."],
-    ["p", "20. Volver a la paloma mensajera para los asuntos que importan. Un mensaje que tarda dos días en llegar obliga a pensar si merece la pena mandarlo. Calculamos que los grupos del Puerto perderían nueve de cada diez mensajes, y el que quedase sería algo que de verdad había que decir."],
-    ["p", "21. Hemos iniciado contactos con un colombófilo de Canet. Tiene treinta y dos palomas y poca paciencia. Las negociaciones continúan."],
-    ["p", "22. Las puertas se empujarán, y donde ponga TIRE se tirará. Algunos socios han pegado en la puerta de su casa una pegatina que dice EMPUJE, aunque la puerta de su casa siempre ha habido que empujarla. Es un recordatorio."],
-    ["p", "23. Los platos se fregarán a mano y en compañía. Quien friega no seca y quien seca no guarda. En el Puerto se ha hecho así desde que se encendió el Alto Horno, y no vemos motivo para cambiarlo ahora que está apagado."],
-    ["p", "24. Para los altavoces que escuchan, un trapo de cocina por encima. Es la medida más barata de este manifiesto y la única que ya se ha probado con éxito."],
-    ["h", "IX. OBJECIONES"],
-    ["p", "25. Se nos dirá que también nosotros tenemos teléfono. Es cierto. El secretario convoca las reuniones por SMS, que es lo más lento que hemos encontrado sin llegar a la paloma."],
-    ["p", "26. Se nos dirá que la caja de autocobro ha creado empleo en otra parte. Que nos digan dónde. Iremos a verlo."],
-    ["p", "27. Se nos dirá que estamos contra el progreso. Lo hemos discutido mucho. El ascensor se queda. El aire acondicionado en agosto, también; Amparo votó en contra y consta en acta."],
-    ["h", "X. DISPOSICIONES FINALES"],
-    ["p", "28. Este texto se ha escrito en una Olivetti que fue del padre de uno de nosotros. Le falla la eñe, así que las virgulillas se han puesto a bolígrafo, una por una."],
-    ["p", "29. Se harán siete copias con papel carbón y se repartirán en mano. Quien quiera una, que venga un jueves y traiga algo para merendar."],
-    ["p", "30. Queda pendiente para la próxima reunión el asunto del microondas."],
-    ["sp"], ["sig", "Puerto de Sagunto, un jueves."], ["sig", "EL COMITÉ"],
-  ];
+  // The text is the owner's own copy, kept encrypted like the books (f/X1.bin, made with tools/seal-text.mjs
+  // from a plain .txt: first line the title, blank lines between paragraphs, short ALL-CAPS lines are headings).
+  const AUTHOR = "FC", TITLE = "Industrial Society and Its Future";
+  async function loadText() {
+    const raw = new TextDecoder().decode(await api.fetchPdf("X1", () => {}));
+    const blocks = raw.replace(/\r/g, "").split(/\n\s*\n/).map((b) => b.replace(/\s*\n\s*/g, " ").trim()).filter(Boolean);
+    const out = [];
+    blocks.forEach((b, i) => {
+      if (i === 0) { out.push(["t", b.toUpperCase()], ["sp"], ["c", "by FC"], ["sp"], ["sp"]); return; }
+      if (b.length < 70 && b === b.toUpperCase()) out.push(["h", b]); else out.push(["p", b]);
+    });
+    return out;
+  }
   let BYTES = null;
   function getBytes() {
     if (!BYTES) BYTES = typeManifesto().catch((e) => { BYTES = null; throw e; });
@@ -377,6 +342,7 @@ export default function init(api) {
     const doc = await PDFDocument.create();
     const f = await doc.embedFont(StandardFonts.Courier), fb = await doc.embedFont(StandardFonts.CourierBold);
     const fs = await doc.embedFont(StandardFonts.HelveticaBold);
+    const TEXT = await loadText();
     const R = api.rnd(1995);
     const PW = 595, PH = 842, ML = 70, MT = 80, MB = 74, FS = 11, CW = FS * 0.6, LH = 13.6;
     const COLS = Math.floor((PW - ML - 56) / CW), PER = Math.floor((PH - MT - MB) / LH);
@@ -458,13 +424,6 @@ export default function init(api) {
       if (pi > 0) {
         const num = `- ${pi + 1} -`;
         typeLine(page, { txt: num, col: Math.floor((COLS - num.length) / 2), xs: new Set() }, MB - 36);
-      }
-      if (pi === 0) {
-        const red = rgb(0.72, 0.12, 0.1), rot = degrees(7), x0 = PW - 205, y0 = PH - 66;
-        page.drawRectangle({ x: x0, y: y0, width: 132, height: 34, rotate: rot, borderColor: red, borderWidth: 1.8, borderOpacity: 0.55 });
-        page.drawRectangle({ x: x0 + 3.5, y: y0 + 3.2, width: 125, height: 27.5, rotate: rot, borderColor: red, borderWidth: 0.8, borderOpacity: 0.5 });
-        page.drawText("RESERVADO", { x: x0 + 17, y: y0 + 13, size: 15, font: fs, color: red, opacity: 0.55, rotate: rot });
-        page.drawText("COPIA 3 DE 7", { x: x0 + 40, y: y0 + 4.6, size: 6, font: fs, color: red, opacity: 0.5, rotate: rot });
       }
       if (pi === Math.min(1, pages.length - 1)) {
         const cx = PW * 0.69, cy = PH * 0.33, brown = rgb(0.5, 0.31, 0.14);
