@@ -19,6 +19,13 @@ const edgeL = $(".edge.l"), edgeR = $(".edge.r"), form = $("#f"), pw = $("#pw");
 
 let KEY = null, CAT = null, BY = {}, ORDER = [];
 const COL = {};
+// Features in feat/*.js listen to these events (see feat/API.md).
+const bus = new EventTarget();
+const emit = (type, detail) => { try { bus.dispatchEvent(new CustomEvent(type, { detail })); } catch (e) { console.error(e); } };
+const objKeep = (k) => { const v = keep(k, {}); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; };
+const SEEN = objKeep("seen"), OPENS = objKeep("opens");
+const BORN = Number(keep("born", 0)) || Date.now();
+try { localStorage.setItem("born", String(BORN)); } catch (e) { /* private mode */ }
 const READ = new Set(Array.isArray(keep("read", null)) ? keep("read", []) : []);
 const POS = (() => { const p = keep("pos", {}); return p && typeof p === "object" && !Array.isArray(p) ? p : {}; })();
 const store = () => {
@@ -102,8 +109,11 @@ function layout(anim) {
   for (const r of rows) while (r.length && r[r.length - 1] === null) r.pop();
   while (rows.length < 3) rows.push([]);
   let d = 0;
+  physStop();
   caseEl.innerHTML = rows.map((r) => `<div class="shelf"><div class="row">${
     r.map((x) => (x ? spine(x, anim ? d++ : -1) : '<i class="be"></i>')).join("")}</div><div class="plank"></div></div>`).join("");
+  if (READING && READING.c && spineEl(READING.c)) physGap(spineEl(READING.c), true);
+  emit("layout", { anim });
 }
 
 const spineEl = (c) => caseEl.querySelector(`.bk[data-c="${c}"]`);
@@ -149,6 +159,7 @@ async function start(raw, anim) {
   }
   document.body.classList.add("open");
   layout(anim);
+  emit("start", { cat: CAT });
 }
 
 form.addEventListener("submit", async (e) => {
@@ -219,12 +230,14 @@ function lift() {
   const d = drag, r = d.el.getBoundingClientRect();
   hideCard();
   const g = d.el.cloneNode(true);
-  g.classList.remove("pick", "in", "home", "out");
+  g.classList.remove("pick", "in", "home", "out", "ph", "lean");
   g.classList.add("ghost");
+  g.style.removeProperty("--pr"); g.style.removeProperty("--ps");
   g.removeAttribute("tabindex");
   g.style.left = r.left + "px"; g.style.top = r.top + "px";
   document.body.append(g);
   d.el.classList.add("out");
+  physGap(d.el);
   d.ghost = g; d.base = r; d.ox = d.sx - r.left; d.oy = d.sy - r.top; d.lifted = true;
   if (!d.touch) { try { caseEl.setPointerCapture(d.id); } catch (e) { /* pointer already gone */ } }
   moveGhost();
@@ -277,6 +290,7 @@ function flyBack(d) {
   d.ghost.style.transition = "transform .35s cubic-bezier(.3,.7,.3,1), box-shadow .35s";
   d.ghost.style.transform = `translate(${t.left - d.base.left}px, ${t.top - d.base.top}px)`;
   d.ghost.style.boxShadow = "none";
+  setTimeout(() => physUngap(), 120);
   setTimeout(() => { d.ghost.remove(); d.el.classList.remove("out"); }, 360);
 }
 
@@ -290,7 +304,7 @@ document.addEventListener("pointerdown", (e) => {
 
 // ---------- reading ----------
 let READING = null, BUSY = false, TOK = 0, pf = null, doc = null, G = null, PAGES = [], N = 0;
-let pumping = false, again = false, LIB = null;
+let pumping = false, again = false, LIB = null, OPT = {}, FSTATE = "read";
 
 function geom(x) {
   const vw = innerWidth, vh = innerHeight;
@@ -307,6 +321,11 @@ function placeBox() {
   box.style.setProperty("--pw", G.pw + "px");
   box.classList.toggle("land", G.land);
   reader.classList.toggle("land", G.land);
+  const bb = Math.max(0, innerHeight - G.top - G.ph);
+  reader.style.setProperty("--bl", G.left + "px");
+  reader.style.setProperty("--bt", G.top + "px");
+  reader.style.setProperty("--bb", bb + "px");
+  reader.style.setProperty("--tool", Math.round(clamp(G.land ? G.left - 14 : bb - 12, 30, 56)) + "px");
 }
 
 function coverInner(x) {
@@ -347,11 +366,16 @@ async function fetchPdf(c, onp) {
   return new Uint8Array(await decrypt(KEY, buf));
 }
 
-async function openBook(x, ghost) {
-  if (!x || READING || BUSY) { if (ghost) ghost.remove(); return; }
-  READING = x; const tok = ++TOK, t0 = performance.now();
+async function openBook(x, ghost, opt = {}) {
+  if (!x || READING || BUSY || SIDE) { if (ghost) ghost.remove(); return; }
+  READING = x; OPT = opt || {}; const tok = ++TOK, t0 = performance.now();
   hideCard(); desk.classList.remove("hot", "ask");
-  const el = spineEl(x.c); if (el) el.classList.add("out");
+  const el = spineEl(x.c); if (el) { el.classList.add("out"); physGap(el); }
+  if (!x.virtual) {
+    SEEN[x.c] = Date.now(); OPENS[x.c] = (OPENS[x.c] || 0) + 1;
+    try { localStorage.setItem("seen", JSON.stringify(SEEN)); localStorage.setItem("opens", JSON.stringify(OPENS)); } catch (e) { /* full */ }
+  }
+  tag.style.display = x.virtual ? "none" : "";
   history.pushState({ read: x.c }, "");
   document.documentElement.classList.add("reading");
   room.style.transformOrigin = `50% ${Math.round(scrollY + innerHeight)}px`;
@@ -382,14 +406,15 @@ async function openBook(x, ghost) {
   decorate(0);
 
   try {
-    const bytes = await fetchPdf(x.c, (f) => { const p = box.querySelector(".prog"); if (p) p.style.width = (f * 100).toFixed(1) + "%"; });
+    const bytes = OPT.bytes ? OPT.bytes.slice() : await fetchPdf(x.c, (f) => { const p = box.querySelector(".prog"); if (p) p.style.width = (f * 100).toFixed(1) + "%"; });
     if (tok !== TOK) return;
     const lib = await pdfLib();
     const d = await lib.getDocument({ data: bytes, ...pdfOpts() }).promise;
     if (tok !== TOK) { freeDoc(d); return; }
     doc = d; N = d.numPages;
     build(0);
-    const saved = POS[x.c] > 0 ? Math.min(N, POS[x.c]) : 0;
+    emit("open", { x });
+    const saved = OPT.page > 0 ? Math.min(N, OPT.page) : POS[x.c] > 0 ? Math.min(N, POS[x.c]) : 0;
     const target = saved > 0 ? saved + 1 : 2;
     setTimeout(() => { if (tok === TOK && pf) pf.flip(target); }, Math.max(350, 1050 - (performance.now() - t0)));
   } catch (err) {
@@ -409,7 +434,7 @@ function makePages(x) {
   const ps = [mk("cv", coverInner(x), true), mk("ep", "")];
   const torn = tornPages(x.c);
   for (let i = 1; i <= N; i++) {
-    const p = mk(torn.has(i) ? "pg torn" : "pg", '<canvas></canvas><i class="fx"></i>');
+    const p = mk(torn.has(i) ? "pg torn" : "pg", "<canvas></canvas>");
     p.dataset.pdf = String(i);
     ps.push(p);
   }
@@ -427,8 +452,10 @@ function build(startIdx) {
   block.className = "fb";
   block.style.width = G.bw + "px"; block.style.height = G.ph + "px";
   block.style.setProperty("--marble", marble(hash(x.c) % 997, (COL[x.c] || CLOTH[0])[0]));
+  block.style.setProperty("--paper", paperOf(x).css);
   box.append(block);
   PAGES = makePages(x);
+  PAGES.forEach((el) => { if (el.dataset.pdf) emit("page", { el, n: Number(el.dataset.pdf), x }); });
   const book = new St.PageFlip(block, {
     width: G.pw, height: G.ph, size: "fixed", autoSize: false, usePortrait: !G.land, showCover: true,
     startPage: clamp(startIdx, 0, PAGES.length - 1), flippingTime: 750, maxShadowOpacity: 0.45,
@@ -437,7 +464,10 @@ function build(startIdx) {
   book.loadFromHTML(PAGES);
   pf = book;
   book.on("flip", (e) => { if (pf === book) onFlip(e.data); });
+  book.on("changeState", (e) => { if (pf === book) FSTATE = e.data; });
+  FSTATE = "read";
   onFlip(book.getCurrentPageIndex());
+  emit("built", { x });
 }
 
 function onFlip(idx) {
@@ -448,6 +478,7 @@ function onFlip(idx) {
   store();
   decorate(idx);
   pump();
+  emit("flip", { idx, x });
 }
 
 function decorate(idx) {
@@ -475,17 +506,69 @@ function decorate(idx) {
   tag.href = `pdfjs/web/viewer.html?c=${x.c}#page=${clamp(idx - 1, 1, Math.max(1, N))}`;
 }
 
+// Paper ages with the text: recent texts on white paper, old ones yellowed and spotted.
+function paperOf(x) {
+  const m = String((x && x.y) || "").match(/(1[4-9]\d\d|20\d\d)/);
+  const yr = m ? Number(m[1]) : 2005;
+  const age = clamp((new Date().getFullYear() - yr) / 170, 0, 1), f = Math.pow(age, 0.75);
+  const a = [249, 246, 239], b = [224, 200, 146];
+  const rgb = a.map((v, i) => Math.round(v + (b[i] - v) * f));
+  return { age, rgb, css: `rgb(${rgb.join(",")})` };
+}
+let GRAIN = null;
+function grainTile() {
+  if (GRAIN) return GRAIN;
+  const c = document.createElement("canvas"); c.width = c.height = 160;
+  const g = c.getContext("2d"), im = g.createImageData(160, 160), r = rnd(91);
+  for (let i = 0; i < im.data.length; i += 4) { const v = 200 + Math.round(r() * 55); im.data[i] = v; im.data[i + 1] = v - 4; im.data[i + 2] = v - 12; im.data[i + 3] = 255; }
+  g.putImageData(im, 0, 0);
+  return (GRAIN = c);
+}
+function paperize(c, src, x, n) {
+  const W = c.width, H = c.height, P = paperOf(x), g = c.getContext("2d"), r = rnd(hash(x.c + ":" + n));
+  g.globalCompositeOperation = "source-over"; g.globalAlpha = 1;
+  g.fillStyle = P.css; g.fillRect(0, 0, W, H);
+  const spots = Math.round(P.age * 12 + r() * 3 * P.age);
+  for (let i = 0; i < spots; i++) {
+    const sx = r() * W, sy = r() * H, sr = W * (0.008 + r() * 0.05);
+    const gr = g.createRadialGradient(sx, sy, 0, sx, sy, sr);
+    gr.addColorStop(0, `rgba(140,90,35,${(0.06 + 0.16 * P.age * r()).toFixed(3)})`); gr.addColorStop(1, "rgba(140,90,35,0)");
+    g.fillStyle = gr; g.fillRect(sx - sr, sy - sr, sr * 2, sr * 2);
+  }
+  if (P.age > 0.15) {
+    const e = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75);
+    e.addColorStop(0, "rgba(120,80,30,0)"); e.addColorStop(1, `rgba(120,80,30,${(0.22 * P.age).toFixed(3)})`);
+    g.fillStyle = e; g.fillRect(0, 0, W, H);
+  }
+  g.globalCompositeOperation = "multiply";
+  if ("filter" in g) g.filter = "sepia(.16) contrast(1.05) saturate(.88)";
+  if (src) g.drawImage(src, 0, 0, W, H);
+  if ("filter" in g) g.filter = "none";
+  g.globalAlpha = 0.16 + 0.14 * P.age;
+  g.fillStyle = g.createPattern(grainTile(), "repeat"); g.fillRect(0, 0, W, H);
+  g.globalAlpha = 1; g.globalCompositeOperation = "source-over";
+}
+
 async function draw(p, tok) {
   if (p.classList.contains("torn")) { p._done = true; return; }
+  const n = Number(p.dataset.pdf);
   try {
-    const page = await doc.getPage(Number(p.dataset.pdf));
+    const page = await doc.getPage(n);
     if (tok !== TOK) return;
     const v1 = page.getViewport({ scale: 1 });
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const vp = page.getViewport({ scale: Math.min(G.pw / v1.width, G.ph / v1.height) * dpr });
+    const off = document.createElement("canvas");
+    off.width = Math.ceil(vp.width); off.height = Math.ceil(vp.height);
+    await page.render({ canvas: off, viewport: vp }).promise;
+    if (tok !== TOK) { off.width = 0; return; }
     const c = p.querySelector("canvas");
-    c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
-    await page.render({ canvas: c, viewport: vp }).promise;
+    c.width = off.width; c.height = off.height;
+    paperize(c, off, READING, n);
+    off.width = 0;
+    p._done = true;
+    emit("drawn", { el: p, n, page, x: READING });
+    return;
   } catch (err) {
     if (tok === TOK) console.error(err);
   }
@@ -503,6 +586,9 @@ async function pump() {
       const want = [0, 1, 2, 3, -1, 4, 5, -2, 6, 7].map((k) => cur + k)
         .find((i) => PAGES[i] && PAGES[i].dataset.pdf && !PAGES[i]._done);
       if (want === undefined) break;
+      // never render while a page is turning: the turn would stutter
+      while (FSTATE !== "read" && tok === TOK && pf && Math.abs(want - pf.getCurrentPageIndex()) > 1) await new Promise((r) => setTimeout(r, 70));
+      if (tok !== TOK || !pf) break;
       await draw(PAGES[want], tok);
     }
     if (tok === TOK && pf) {
@@ -525,11 +611,15 @@ function freeDoc(d) {
 function closeReq() {
   if (history.state && history.state.read) history.back(); else close();
 }
-addEventListener("popstate", () => { if (READING) close(); else if (SIDE) shutSide(); });
+addEventListener("popstate", () => {
+  if (VIEWS.length) { const v = VIEWS.pop(); try { v.close(); } catch (e) { console.error(e); } return; }
+  if (READING) close(); else if (SIDE) shutSide();
+});
 
 function close() {
   if (!READING || BUSY) return;
   const x = READING; BUSY = true; TOK++;
+  emit("close", { x });
   document.body.classList.remove("deep");
   reader.style.setProperty("--clip", Math.round(desk.getBoundingClientRect().top) + "px");
   box.style.transition = "transform .55s cubic-bezier(.5,0,.75,0), opacity .45s .1s";
@@ -545,14 +635,17 @@ function close() {
     } catch (err) {
       console.error(err);
     } finally {
-      pf = null; doc = null; PAGES = [];
+      pf = null; doc = null; PAGES = []; OPT = {};
       document.documentElement.classList.remove("reading");
       READING = null; BUSY = false;
+      tag.style.display = "";
       const el = spineEl(x.c);
+      physUngap();
       if (el) {
-        el.classList.remove("out", "in"); el.classList.add("home");
-        setTimeout(() => el.classList.remove("home"), 650);
+        el.classList.remove("out", "in");
+        setTimeout(() => { el.classList.add("home"); setTimeout(() => el.classList.remove("home"), 650); }, 140);
       }
+      emit("closed", { x });
       marks(x.c);
       if (relayout) { relayout = false; layout(false); }
       if (SIDE_NEXT) { SIDE_NEXT = false; setTimeout(openSide, 30); }
@@ -572,6 +665,8 @@ ribbon.addEventListener("click", () => {
   store(); decorate(pf ? pf.getCurrentPageIndex() : 0);
 });
 addEventListener("keydown", (e) => {
+  if (e.target && e.target.closest && e.target.closest("input, textarea, [contenteditable]")) return;
+  if (VIEWS.length && e.key === "Escape") { e.preventDefault(); history.back(); return; }
   if (SIDE && e.key === "Escape") { e.preventDefault(); closeSideReq(); return; }
   if (!READING) return;
   if (e.key === "Escape") { e.preventDefault(); closeReq(); return; }
@@ -605,12 +700,12 @@ addEventListener("resize", () => {
   }, 220);
 });
 
-// ---------- torn pages, the side table, the stapler and the pigeon ----------
-// A fast vertical pull on a page tears it out; it lands on the side table. There pages are moved, picked,
-// stapled into a bundle and handed to the pigeon, which carries a PDF away (share sheet, or download + mail).
+// ---------- torn pages, the side table and the stapler ----------
+// A fast vertical pull on a page tears it out; it lands on the side table. There sheets are moved, piled,
+// stapled (drag the stapler over a pile, tap it) and handed to the pigeon (feat/mail.js).
 // A page sent or thrown away goes back into its book.
 const keepArr = (k) => { const v = keep(k, []); return Array.isArray(v) ? v : []; };
-let TORN = keepArr("torn").filter((t) => t && t.id && t.c && t.p > 0);
+let TORN = keepArr("torn").filter((t) => t && t.id && ((t.k || "page") !== "page" || (t.c && t.p > 0)));
 let BUND = keepArr("bund").filter((b) => b && Array.isArray(b.ids) && b.ids.length && b.ids.every((i) => TORN.some((t) => t.id === i)));
 let ZMAX = Math.max(0, ...TORN.map((t) => t.z || 0), ...BUND.map((b) => b.z || 0));
 function saveTorn() {
@@ -624,7 +719,10 @@ function saveTorn() {
     try { put(); } catch (e2) { console.error(e2); }
   }
 }
-const tornPages = (c) => new Set(TORN.filter((t) => t.c === c).map((t) => t.p));
+const tornPages = (c) => new Set(TORN.filter((t) => (t.k || "page") === "page" && t.c === c).map((t) => t.p));
+const sideEl = $("#side"), stable = $("#stable"), bin = $("#bin"), stapler = $("#stapler");
+let SIDE = false;
+const STP = (() => { const v = keep("stp", null); return v && isFinite(v.x) && isFinite(v.y) ? v : { x: 62, y: 72 }; })();
 const rnd = (seed) => {
   let a = seed >>> 0;
   return () => {
@@ -711,10 +809,10 @@ function snapshot(src, w, h) {
 }
 
 // tearing: a quick vertical pull on a page of the open book
-let T = null;
+let T = null, HOLD = null;
 box.addEventListener("pointerdown", (e) => {
   T = null;
-  if (!pf || !doc || !READING || BUSY) return;
+  if (!pf || !doc || !READING || BUSY || HOLD) return;
   const idx = pageUnder(e.clientX); if (idx === null) return;
   T = { id: e.pointerId, sx: e.clientX, sy: e.clientY, t: performance.now(), idx, done: false };
 }, true);
@@ -734,22 +832,33 @@ addEventListener("pointermove", (e) => {
 });
 addEventListener("pointerup", (e) => { if (T && e.pointerId === T.id) T = null; });
 addEventListener("pointercancel", (e) => { if (T && e.pointerId === T.id) T = null; });
-// Once a page is torn, the rest of that gesture must not turn pages: page-flip listens to mouse/touch events
-// on window, so they are stopped in the capture phase and its gesture state is reset by hand.
+// page-flip listens to mouse/touch events. While a page is being torn, or a tool (pencil, scissors...) is in
+// the hand, those events are stopped in the capture phase so pages do not turn. Pointer events still flow.
 let TORE = false;
-const swallow = (e) => { if ((T && T.done) || TORE) e.stopImmediatePropagation(); };
+const swallow = (e) => { if ((T && T.done) || TORE || (HOLD && READING)) e.stopImmediatePropagation(); };
 const endSwallow = (e) => {
+  if (HOLD && READING) { e.stopImmediatePropagation(); return; }
   if (!TORE) return;
   TORE = false; e.stopImmediatePropagation();
   try { if (pf) { pf.userStop({ x: 0, y: 0 }, true); pf.getFlipController().stopMove(); } } catch (err) { /* book closed */ }
 };
-addEventListener("mousemove", swallow, true);
-addEventListener("touchmove", swallow, true);
+for (const t of ["mousedown", "touchstart", "mousemove", "touchmove"]) addEventListener(t, swallow, true);
 addEventListener("mouseup", endSwallow, true);
 addEventListener("touchend", endSwallow, true);
+function hold(name) {
+  HOLD = name || "tool";
+  T = null;
+  try { if (pf) pf.getFlipController().stopMove(); } catch (e) { /* nothing folding */ }
+  document.documentElement.classList.add("holding");
+}
+function release(name) {
+  if (name && HOLD !== name) return;
+  HOLD = null; document.documentElement.classList.remove("holding");
+}
 
+const newId = (p = "") => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 function tear(idx, dir) {
-  const x = READING, page = PAGES[idx]; if (!x || !page || !pf) return;
+  const x = READING, page = PAGES[idx]; if (!x || !page || !pf || x.virtual) return;
   const cur = pf.getCurrentPageIndex();
   TORE = true;
   try { pf.getFlipController().stopMove(); } catch (e) { /* nothing folding */ }
@@ -760,50 +869,91 @@ function tear(idx, dir) {
   const src = page.querySelector("canvas");
   const k = Math.min(1.5, window.devicePixelRatio || 1);
   const big = snapshot(src, Math.round(rect.w * k), Math.round(rect.h * k));
-  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  const rr = rnd(hash(id)), ang = rr() * Math.PI * 2, rad = Math.sqrt(rr()) * 0.3;
-  TORN.push({
-    id, c: x.c, p: Number(page.dataset.pdf), side, z: ++ZMAX, r: Math.round(rr() * 50 - 25),
-    x: +(50 + Math.cos(ang) * rad * 100).toFixed(1), y: +(50 + Math.sin(ang) * rad * 100).toFixed(1),
+  const id = newId();
+  addItem({
+    id, k: "page", c: x.c, p: Number(page.dataset.pdf), side,
     th: src && src.width ? snapshot(src, 240, Math.round(240 * rect.h / rect.w)).toDataURL("image/jpeg", 0.72) : null,
   });
-  saveTorn();
   page.classList.add("torn");
   SFX.rip(); buzz([8, 30, 14]);
-
+  emit("tear", { x, n: Number(page.dataset.pdf), el: page });
   const fly = document.createElement("div");
   fly.className = "tornfly";
   Object.assign(fly.style, { left: rect.left + "px", top: rect.top + "px", width: rect.w + "px", height: rect.h + "px", clipPath: ragged(side, hash(id), 4) });
-  fly.append(big); reader.append(fly);
-  const m = mesaR.getBoundingClientRect();   // aim at the part of the side table that is on screen
-  const mx = (Math.max(m.left, 0) + Math.min(m.right, innerWidth)) / 2, my = (Math.max(m.top, 0) + Math.min(m.bottom, innerHeight)) / 2;
-  const tx = mx - (rect.left + rect.w / 2), ty = my - (rect.top + rect.h / 2);
-  const a = fly.animate([
-    { transform: "none" },
-    { transform: `translate(${side === "l" ? 16 : -16}px, ${dir * 28}px) rotate(${dir * (side === "l" ? 3 : -3)}deg)`, offset: 0.2 },
-    { transform: `translate(${tx}px, ${ty}px) rotate(${Math.round(rr() * 40 - 20)}deg) scale(.14)`, opacity: 0.85 },
-  ], { duration: 900, easing: "cubic-bezier(.3,.6,.3,1)" });
-  a.onfinish = () => {
-    fly.remove(); renderPiles();
-    mesaR.animate([{ transform: "scale(1)" }, { transform: "scale(1.06)" }, { transform: "scale(1)" }], { duration: 260 });
-  };
+  fly.append(big);
+  flyToTable(fly, rect, [{ transform: `translate(${side === "l" ? 16 : -16}px, ${dir * 28}px) rotate(${dir * (side === "l" ? 3 : -3)}deg)`, offset: 0.2 }]);
 }
 
+// Send a node (already sized and placed at rect, position:absolute/fixed in viewport px) to the side table
+// that is on screen: the one peeking into the reader, or the one by the desk.
+function flyToTable(node, rect, mid = []) {
+  const target = READING ? mesaR : SIDE ? stable : mesa;
+  if (!node.parentNode) (READING ? reader : document.body).append(node);
+  if (!READING) node.style.position = "fixed";
+  node.style.zIndex = node.style.zIndex || "70";
+  const m = target.getBoundingClientRect();
+  const mx = (Math.max(m.left, 0) + Math.min(m.right, innerWidth)) / 2, my = (Math.max(m.top, 0) + Math.min(m.bottom, innerHeight)) / 2;
+  const tx = mx - (rect.left + rect.w / 2), ty = my - (rect.top + rect.h / 2);
+  const a = node.animate([
+    { transform: "none" }, ...mid,
+    { transform: `translate(${tx}px, ${ty}px) rotate(${Math.round(Math.random() * 40 - 20)}deg) scale(${SIDE ? 0.4 : 0.14})`, opacity: 0.85 },
+  ], { duration: 900, easing: "cubic-bezier(.3,.6,.3,1)" });
+  a.onfinish = () => {
+    node.remove(); renderPiles();
+    target.animate([{ transform: target === stable ? "translate(-50%,-50%) scale(1)" : "scale(1)" }, { transform: target === stable ? "translate(-50%,-50%) scale(1.02)" : "scale(1.06)" }, { transform: target === stable ? "translate(-50%,-50%) scale(1)" : "scale(1)" }], { duration: 260 });
+  };
+  return a;
+}
+
+// ---------- items on the side table ----------
+// TORN holds every loose sheet: {id, k (kind), x, y (% of the table), r (deg), z, ...kind fields}.
+// k "page" = a page torn from a book {c, p, side, th}. Other kinds come from feat/*.js through api.kinds.
+const KINDS = {
+  page: {
+    aspect: (t) => { const x = BY[t.c]; return x && x.p ? x.p[1] / x.p[2] : 0.707; },
+    html: (t) => `<div class="paper" data-id="${t.id}" style="aspect-ratio:${KINDS.page.aspect(t).toFixed(3)};clip-path:${ragged(t.side, hash(t.id), 5)};` +
+      `${t.th ? `background-image:url(${t.th})` : ""}"></div>`,
+    label: (t) => { const x = BY[t.c]; return x ? `${x.a}, «${x.o}», p. ${t.p}` : ""; },
+  },
+};
+const kindOf = (t) => KINDS[(t && t.k) || "page"] || null;
+const AWAY = new Set();
+const TARGETS = [];
+const PDFHOOK = { page: [], done: [] };
+let REV = 0;
+
+function addItem(t, at) {
+  t.id = t.id || newId();
+  t.k = t.k || "page";
+  const rr = rnd(hash(t.id));
+  if (t.x == null || t.y == null) {
+    const ang = rr() * Math.PI * 2, rad = Math.sqrt(rr()) * 0.3;
+    t.x = +(50 + Math.cos(ang) * rad * 100).toFixed(1); t.y = +(50 + Math.sin(ang) * rad * 100).toFixed(1);
+  }
+  if (t.r == null) t.r = Math.round(rr() * 50 - 25);
+  t.z = ++ZMAX;
+  TORN.push(t);
+  saveTorn(); renderPiles();
+  if (SIDE) renderItems();
+  return t;
+}
+function itemsChanged() { saveTorn(); renderPiles(); if (SIDE) renderItems(); }
+
+stapler.style.left = (STP.x) + "%"; stapler.style.top = (STP.y) + "%";
 // the side table
-const sideEl = $("#side"), stable = $("#stable"), pigeon = $("#pigeon"), bin = $("#bin"), stapler = $("#stapler");
-let SIDE = false, SIDE_NEXT = false, SEL = [], HELD = null, SD = null, PL = null;
+let SIDE_NEXT = false, SD = null, PL = null;
 const SRC = new Map(), PJS = new Map(), JOBS = new Map();
 
 mesa.addEventListener("click", () => openSide());
 mesaR.addEventListener("click", () => { if (READING && !BUSY) { SIDE_NEXT = true; closeReq(); } });
-sideEl.querySelector(".floor").addEventListener("click", () => { if (!SD) closeSideReq(); });
+sideEl.querySelector(".floor").addEventListener("click", () => { if (!SD && !VIEWS.length) closeSideReq(); });
 
 function sizeSide() {
   sideEl.style.setProperty("--D", Math.round(Math.min(innerWidth * 0.94, innerHeight * 0.78)) + "px");
 }
 function openSide() {
   if (SIDE || READING || BUSY || !CAT) return;
-  SIDE = true; SEL = []; hideCard();
+  SIDE = true; hideCard();
   history.pushState({ side: 1 }, "");
   document.documentElement.classList.add("reading");
   const m = mesa.getBoundingClientRect();
@@ -813,6 +963,7 @@ function openSide() {
   void sideEl.offsetWidth;
   sideEl.classList.add("on");
   fillThumbs();
+  emit("side", { on: true });
 }
 function closeSideReq() {
   if (history.state && history.state.side) history.back(); else shutSide();
@@ -820,8 +971,8 @@ function closeSideReq() {
 function shutSide() {
   if (!SIDE) return;
   sideEl.classList.remove("on");
-  SEL = []; SD = null;
-  if (HELD) { HELD = null; pigeon.className = "pigeon"; }
+  SD = null; STD = null;
+  emit("side", { on: false });
   setTimeout(() => {
     SIDE = false;
     if (!READING) document.documentElement.classList.remove("reading");
@@ -840,19 +991,20 @@ function looseSheets() {
   return TORN.filter((t) => !inB.has(t.id));
 }
 function paperHTML(t) {
-  const x = BY[t.c], ar = x && x.p ? (x.p[1] / x.p[2]).toFixed(3) : "0.707";
-  return `<div class="paper" data-id="${t.id}" style="aspect-ratio:${ar};clip-path:${ragged(t.side, hash(t.id), 5)};` +
-    `${t.th ? `background-image:url(${t.th})` : ""}"></div>`;
+  const K = kindOf(t);
+  try { if (K) return K.html(t); } catch (e) { console.error(e); }
+  return `<div class="paper" data-id="${t.id}" style="aspect-ratio:.707"></div>`;
 }
 function itemEl(o) {
   const d = document.createElement("div");
-  d.className = "it " + (o.ids ? "bundle" : "sheet") + (SEL.includes(o.id) ? " sel" : "");
+  d.className = "it " + (o.ids ? "bundle" : "sheet k-" + (o.k || "page"));
   d.dataset.id = o.id;
   d.style.left = o.x + "%"; d.style.top = o.y + "%"; d.style.setProperty("--r", (o.r || 0) + "deg");
   if (o.ids) {
     const pages = o.ids.map((i) => TORN.find((t) => t.id === i)).filter(Boolean);
     const under = pages.slice(1, 4).reverse().map((t, i, arr) => `<div class="under" style="--o:${(arr.length - i) * 3}px">${paperHTML(t)}</div>`).join("");
-    d.innerHTML = `${under}<div class="top">${pages[0] ? paperHTML(pages[0]) : ""}<i class="staple"></i></div>`;
+    const st = o.st ? `left:${(o.st[0] * 100).toFixed(1)}%;top:${(o.st[1] * 100).toFixed(1)}%` : "";
+    d.innerHTML = `${under}<div class="top">${pages[0] ? paperHTML(pages[0]) : ""}<i class="staple" style="${st}"></i></div>`;
   } else {
     d.innerHTML = paperHTML(o);
   }
@@ -861,7 +1013,8 @@ function itemEl(o) {
 function renderItems() {
   stable.querySelectorAll(".it").forEach((n) => n.remove());
   const things = [...looseSheets(), ...BUND].sort((a, b) => (a.z || 0) - (b.z || 0));
-  for (const o of things) if (!(HELD && HELD.o === o)) stable.append(itemEl(o));
+  for (const o of things) if (!AWAY.has(o.id)) stable.append(itemEl(o));
+  emit("items", {});
 }
 const over = (el, e) => { const r = el.getBoundingClientRect(); return e.clientX > r.left - 10 && e.clientX < r.right + 10 && e.clientY > r.top - 10 && e.clientY < r.bottom + 10; };
 
@@ -871,7 +1024,7 @@ stable.addEventListener("pointerdown", (e) => {
   SD = { el, id: el.dataset.id, pid: e.pointerId, sx: e.clientX, sy: e.clientY, moved: false };
   try { el.setPointerCapture(e.pointerId); } catch (err) { /* pointer gone */ }
   ac();
-  prebuild(thingOf(el.dataset.id));
+  prebuild(thingOf(el.dataset.id));   // ready by the time it reaches the pigeon
 });
 stable.addEventListener("pointermove", (e) => {
   const d = SD; if (!d || e.pointerId !== d.pid) return;
@@ -880,20 +1033,24 @@ stable.addEventListener("pointermove", (e) => {
   const tr = stable.getBoundingClientRect();
   d.el.style.left = ((e.clientX - tr.left) / tr.width * 100) + "%";
   d.el.style.top = ((e.clientY - tr.top) / tr.height * 100) + "%";
-  pigeon.classList.toggle("want", !HELD && over(pigeon, e));
+  const o = thingOf(d.id);
+  for (const tg of TARGETS) tg.el.classList.toggle("want", !!o && over(tg.el, e) && (!tg.accept || tg.accept(o)));
   bin.classList.toggle("want", over(bin, e));
 });
 stable.addEventListener("pointerup", (e) => {
   const d = SD; if (!d || e.pointerId !== d.pid) return;
   SD = null;
-  d.el.classList.remove("drag"); pigeon.classList.remove("want"); bin.classList.remove("want");
+  d.el.classList.remove("drag"); bin.classList.remove("want");
+  TARGETS.forEach((tg) => tg.el.classList.remove("want"));
   const o = thingOf(d.id); if (!o) { renderItems(); return; }
-  if (!d.moved) {
-    SEL = SEL.includes(o.id) ? SEL.filter((i) => i !== o.id) : [...SEL, o.id];
-    d.el.classList.toggle("sel", SEL.includes(o.id)); SFX.rustle();
+  if (!d.moved) {   // a tap brings the sheet to the top of the pile
+    o.z = ++ZMAX; saveTorn(); renderItems(); SFX.rustle();
+    const k = kindOf(o.ids ? null : o); if (k && k.tap) { try { k.tap(o); } catch (err) { console.error(err); } }
     return;
   }
-  if (!HELD && over(pigeon, e)) { give(o); return; }
+  for (const tg of TARGETS) {
+    if (over(tg.el, e) && (!tg.accept || tg.accept(o))) { try { tg.drop(o, d.el, e); } catch (err) { console.error(err); renderItems(); } return; }
+  }
   if (over(bin, e)) { toss(o, d.el); return; }
   const tr = stable.getBoundingClientRect();
   let px = (e.clientX - tr.left) / tr.width - 0.5, py = (e.clientY - tr.top) / tr.height - 0.5;
@@ -904,33 +1061,68 @@ stable.addEventListener("pointerup", (e) => {
 });
 stable.addEventListener("pointercancel", (e) => { if (SD && e.pointerId === SD.pid) { SD = null; renderItems(); } });
 
-stapler.addEventListener("click", () => {
-  if (HELD) return;
-  ac();
+let STD = null;
+stapler.addEventListener("pointerdown", (e) => {
+  if (STD) return;
+  e.preventDefault(); e.stopPropagation(); ac();
+  STD = { pid: e.pointerId, sx: e.clientX, sy: e.clientY, moved: false };
+  try { stapler.setPointerCapture(e.pointerId); } catch (err) { /* pointer gone */ }
+});
+stapler.addEventListener("pointermove", (e) => {
+  const d = STD; if (!d || e.pointerId !== d.pid) return;
+  if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 6) return;
+  if (!d.moved) { d.moved = true; stapler.classList.add("drag"); }
+  const tr = stable.getBoundingClientRect(), r = stapler.getBoundingClientRect();
+  const nx = parseFloat(stapler.style.left) + (e.clientX - d.sx) / tr.width * 100;
+  const ny = parseFloat(stapler.style.top) + (e.clientY - d.sy) / tr.height * 100;
+  d.sx = e.clientX; d.sy = e.clientY;
+  stapler.style.left = clamp(nx, -10, 100 - r.width / tr.width * 100 + 10) + "%";
+  stapler.style.top = clamp(ny, -5, 100 - r.height / tr.height * 100 + 5) + "%";
+});
+const stapleEnd = (e) => {
+  const d = STD; if (!d || e.pointerId !== d.pid) return;
+  STD = null; stapler.classList.remove("drag");
+  if (d.moved) {
+    STP.x = +parseFloat(stapler.style.left).toFixed(1); STP.y = +parseFloat(stapler.style.top).toFixed(1);
+    try { localStorage.setItem("stp", JSON.stringify(STP)); } catch (err) { /* full */ }
+    return;
+  }
+  if (e.type === "pointercancel") return;
+  staple();
+};
+stapler.addEventListener("pointerup", stapleEnd);
+stapler.addEventListener("pointercancel", stapleEnd);
+
+// The head of the stapler is its left end. Everything lying under it (more or less aligned) gets one staple;
+// the sheet on top of the pile is the first page.
+function staple() {
   stapler.classList.remove("press"); void stapler.getBoundingClientRect(); stapler.classList.add("press");
-  setTimeout(SFX.clack, 130);
-  const things = SEL.map(thingOf).filter(Boolean); SEL = [];
+  const r = stapler.getBoundingClientRect();
+  const jx = r.left + r.width * 0.13, jy = r.top + r.height * 0.62;
+  const hits = [];
+  stapler.style.pointerEvents = "none";
+  for (const [ox, oy] of [[0, 0], [-9, 0], [9, 0], [0, -9], [0, 9]]) {
+    for (const n of document.elementsFromPoint(jx + ox, jy + oy)) {
+      const it = n.closest && n.closest("#stable .it");
+      if (it && !hits.includes(it)) hits.push(it);
+    }
+  }
+  stapler.style.pointerEvents = "";
+  hits.sort((a, b) => (thingOf(b.dataset.id)?.z || 0) - (thingOf(a.dataset.id)?.z || 0));
+  const things = hits.map((h) => thingOf(h.dataset.id)).filter(Boolean);
   const ids = [...new Set(things.flatMap(idsOf))];
-  if (ids.length < 2) { renderItems(); return; }
-  const first = things[0];
-  things.forEach((o) => {
-    const el = stable.querySelector(`.it[data-id="${o.id}"]`);
-    if (el) { el.style.transition = "left .35s ease, top .35s ease"; el.style.left = first.x + "%"; el.style.top = first.y + "%"; }
-  });
+  setTimeout(() => { SFX.clack(); buzz(15); }, 120);
+  if (ids.length < 2) return;
+  const top = things[0], te = hits[0].querySelector(".top .paper, .paper") || hits[0], tr = te.getBoundingClientRect();
   setTimeout(() => {
     BUND = BUND.filter((b) => !things.includes(b));
-    const b = { id: "b" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), ids, x: first.x, y: first.y, r: first.r || 0, z: ++ZMAX };
-    BUND.push(b); saveTorn(); renderItems(); prebuild(b);
+    const b = { id: newId("b"), ids, x: top.x, y: top.y, r: top.r || 0, z: ++ZMAX,
+      st: [clamp((jx - tr.left) / tr.width, 0.04, 0.8), clamp((jy - tr.top) / tr.height, 0.02, 0.9)] };
+    BUND.push(b); saveTorn(); renderItems();
     const el = stable.querySelector(`.it[data-id="${b.id}"]`); if (el) el.classList.add("new");
-    SFX.clack(); buzz(15);
-  }, 380);
-});
-
-pigeon.addEventListener("click", () => {
-  ac();
-  if (HELD && HELD.job.blob && !pigeon.classList.contains("fly")) { send(); return; }
-  if (!HELD) { SFX.coo(); pigeon.classList.remove("peck"); void pigeon.getBoundingClientRect(); pigeon.classList.add("peck"); }
-});
+    emit("stapled", { b });
+  }, 140);
+}
 
 function toss(o, el) {
   const b = bin.getBoundingClientRect(), r = el.getBoundingClientRect();
@@ -945,10 +1137,11 @@ function toss(o, el) {
 // a page leaves the table (thrown away or sent): it goes back into its book
 function drop(o) {
   const ids = idsOf(o);
+  ids.forEach((i) => AWAY.delete(i)); AWAY.delete(o.id);
   TORN = TORN.filter((t) => !ids.includes(t.id));
   BUND = BUND.filter((b) => b !== o && b.ids.every((i) => TORN.some((t) => t.id === i)));
-  SEL = SEL.filter((i) => i !== o.id && !ids.includes(i));
   saveTorn(); renderItems(); renderPiles();
+  emit("dropped", { ids });
 }
 
 // building the PDF: copy the real pages (pdf-lib); a page it cannot copy goes in as a picture (PDF.js)
@@ -966,21 +1159,29 @@ async function pjsDoc(c) {
 }
 function prebuild(o) {
   const ids = idsOf(o); if (!ids.length) return null;
-  const key = ids.join(",");
+  const key = ids.join(",") + "|" + REV;
   if (!JOBS.has(key)) {
     const job = { blob: null, key };
-    job.p = makePdf(ids).then((b) => { job.blob = b; return b; });
+    job.p = makePdf(ids, o).then((b) => { job.blob = b; return b; });
     job.p.catch((err) => { console.error(err); JOBS.delete(key); });
     JOBS.set(key, job);
   }
   return JOBS.get(key);
 }
-async function makePdf(ids) {
+async function makePdf(ids, o) {
   const L = await pdfLibMod();
   const out = await L.PDFDocument.create();
   const docs = new Map();
   for (const id of ids) {
     const t = TORN.find((x) => x.id === id); if (!t) continue;
+    if ((t.k || "page") !== "page") {
+      const K = kindOf(t);
+      if (!K || !K.pdf) continue;
+      const before = out.getPageCount();
+      await K.pdf({ out, t, L, api });
+      for (let i = before; i < out.getPageCount(); i++) for (const h of PDFHOOK.page) await h({ out, page: out.getPage(i), t, L });
+      continue;
+    }
     const bytes = await srcBytes(t.c);
     if (!docs.has(t.c)) {
       let d = null;
@@ -1002,6 +1203,8 @@ async function makePdf(ids) {
       const img = await out.embedJpg(new Uint8Array(await jpg.arrayBuffer()));
       out.addPage([v1.width, v1.height]).drawImage(img, { x: 0, y: 0, width: v1.width, height: v1.height });
     }
+    const pg = out.getPage(out.getPageCount() - 1);
+    for (const h of PDFHOOK.page) await h({ out, page: pg, t, L });
   }
   if (out.getPageCount() === 0) throw new Error("no pages");
   if (ids.length > 1) {
@@ -1009,6 +1212,7 @@ async function makePdf(ids) {
     pg.drawLine({ start: { x: 16, y: height - 36 }, end: { x: 40, y: height - 14 }, thickness: 2.4, color: L.rgb(0.45, 0.46, 0.5) });
     pg.drawLine({ start: { x: 17, y: height - 35 }, end: { x: 40.5, y: height - 13.5 }, thickness: 0.7, color: L.rgb(0.86, 0.87, 0.9) });
   }
+  for (const h of PDFHOOK.done) await h({ out, ids, o, L });
   out.setTitle("Páginas"); out.setCreator("Lecturas"); out.setProducer("Lecturas");
   return new Blob([await out.save()], { type: "application/pdf" });
 }
@@ -1016,7 +1220,7 @@ async function makePdf(ids) {
 async function fillThumbs() {
   for (const t of [...TORN]) {
     if (!SIDE) return;
-    if (t.th) continue;
+    if (t.th || (t.k || "page") !== "page") continue;
     try {
       const pd = await pjsDoc(t.c), page = await pd.getPage(t.p);
       const v1 = page.getViewport({ scale: 1 }), vp = page.getViewport({ scale: 240 / v1.width });
@@ -1029,74 +1233,186 @@ async function fillThumbs() {
   }
 }
 
-// the pigeon
-function give(o) {
-  const job = prebuild(o); if (!job) return;
-  HELD = { o, job };
-  SEL = SEL.filter((i) => i !== o.id);
-  renderItems();
-  pigeon.classList.add("hold"); SFX.coo();
-  if (job.blob) { send(); return; }   // still inside the drop gesture, so the share sheet may open
-  job.p.then(() => { if (HELD && HELD.job === job) { pigeon.classList.add("ready"); SFX.coo(); } },
-    () => { if (HELD && HELD.job === job) giveBack(true); });
+
+// ---------- gravity: when a book leaves the shelf, the books beside it fall into the gap ----------
+// Books to the right of the gap tip over to the left, each one resting on the one before (dominoes), and the
+// first one on the book or bookend left of the gap. The resting angles are solved with the real outlines
+// (separating axis test); the fall is a rigid body pivoting on its bottom corner under gravity, with a
+// bounce on contact. Thin books are not rigid: part of their lean is a bend, and they wobble when they land.
+const PHY = { list: [], raf: 0, last: 0, gapEl: null, mode: "" };
+function corners(x0, w, h, th) {
+  const c = Math.cos(th), s = Math.sin(th);
+  return [[0, 0], [w, 0], [w, h], [0, h]].map(([px, py]) => [x0 + px * c - py * s, px * s + py * c]);
 }
-function giveBack(failed) {
-  HELD = null;
-  pigeon.className = "pigeon" + (failed ? " no" : "");
-  renderItems();
-}
-function fileName(ids) {
-  const t = TORN.find((x) => x.id === ids[0]);
-  if (ids.length === 1 && t) return `${t.c}-p${t.p}.pdf`;
-  const d = new Date(), z = (n) => String(n).padStart(2, "0");
-  return `grapado-${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}.pdf`;
-}
-function send() {
-  const { o, job } = HELD, ids = idsOf(o), name = fileName(ids);
-  const text = ids.map((i) => {
-    const t = TORN.find((y) => y.id === i), x = t && BY[t.c];
-    return x ? `${x.a}, «${x.o}», p. ${t.p}` : "";
-  }).filter(Boolean).join("\n");
-  const file = new File([job.blob], name, { type: "application/pdf" });
-  pigeon.classList.remove("ready"); pigeon.classList.add("fly", "flap"); SFX.flap();
-  let shared = null;
-  try {
-    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) shared = navigator.share({ files: [file], title: "Páginas", text });
-  } catch (e) { shared = null; }
-  if (shared) {
-    shared.then(() => delivered(o, job), (err) => {
-      if (err && err.name === "AbortError") comeBack();
-      else { mailFallback(job.blob, name, text); delivered(o, job); }
-    });
-  } else {
-    mailFallback(job.blob, name, text);
-    delivered(o, job);
+function overlap(A, B) {
+  for (const P of [A, B]) {
+    for (let i = 0; i < P.length; i++) {
+      const [x1, y1] = P[i], [x2, y2] = P[(i + 1) % P.length], nx = y1 - y2, ny = x2 - x1;
+      let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+      for (const [x, y] of A) { const v = x * nx + y * ny; a0 = Math.min(a0, v); a1 = Math.max(a1, v); }
+      for (const [x, y] of B) { const v = x * nx + y * ny; b0 = Math.min(b0, v); b1 = Math.max(b1, v); }
+      if (a1 <= b0 + 0.01 || b1 <= a0 + 0.01) return false;
+    }
   }
+  return true;
 }
-function delivered(o, job) {
-  JOBS.delete(job.key);
-  HELD = null; drop(o);
-  setTimeout(() => pigeon.classList.remove("hold"), 1200);
-  setTimeout(() => pigeon.classList.remove("fly"), 2200);
-  setTimeout(() => pigeon.classList.remove("flap"), 3400);
+function restAngle(x0, w, h, prev) {
+  const max = (84 * Math.PI) / 180, st = Math.PI / 720;
+  for (let th = st; th <= max; th += st) if (overlap(corners(x0, w, h, th), prev)) return th - st;
+  return max;
 }
-function comeBack() {
-  pigeon.classList.remove("fly");
-  setTimeout(() => { pigeon.classList.remove("flap"); giveBack(false); }, 1200);
+function physGap(el, still) {
+  if (!el || PHY.gapEl === el) return;
+  physStop();
+  const row = el.parentElement; if (!row) return;
+  const kids = [...row.children], i = kids.indexOf(el), pad = parseFloat(getComputedStyle(row).left) || 12;
+  const right = [];
+  for (let k = i + 1; k < kids.length && !kids[k].classList.contains("be"); k++) right.push(kids[k]);
+  PHY.gapEl = el; PHY.mode = "fall";
+  if (!right.length) {   // nothing beside the gap leans; the neighbour just shivers
+    const nb = kids[i - 1];
+    if (nb && nb.classList.contains("bk")) PHY.list = [mkBody(nb, 0, 0, 0)], PHY.list[0].sv = 40 * flexOf(nb.offsetWidth);
+    run(); return;
+  }
+  const leftEl = kids[i - 1];
+  let prev = leftEl ? corners(leftEl.offsetLeft, leftEl.offsetWidth, leftEl.offsetHeight, 0)
+    : [[-pad - 40, 0], [-pad, 0], [-pad, 4000], [-pad - 40, 4000]];
+  PHY.list = [];
+  for (const [j, b] of right.entries()) {
+    const x0 = b.offsetLeft, w = b.offsetWidth, h = b.offsetHeight;
+    const tgt = restAngle(x0, w, h, prev);
+    PHY.list.push(mkBody(b, tgt, j, x0));
+    prev = corners(x0, w, h, tgt);
+    if (tgt < 0.004) break;
+  }
+  if (still) { PHY.list.forEach((b) => { b.th = b.tgt; b.om = 0; paint(b); b.el.classList.remove("ph"); }); return; }
+  PHY.list[0].om = 0.5;
+  run();
 }
-function mailFallback(blob, name, text) {
-  const url = URL.createObjectURL(blob), a = document.createElement("a");
-  a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60000);
-  setTimeout(() => {
-    location.href = `mailto:?subject=${encodeURIComponent("Páginas")}&body=${encodeURIComponent(text + "\n\n(adjunto: " + name + ")")}`;
-  }, 400);
+const flexOf = (w) => clamp(15 / w, 0.3, 1.5);
+function mkBody(el, tgt, j, x0) {
+  const w = el.offsetWidth, h = el.offsetHeight;
+  el.classList.add("ph", "lean");
+  return { el, tgt, j, x0, w, h, th: 0, om: 0, s: 0, sv: 0, go: j === 0,
+    A: 14.7 / Math.max(0.08, h * 0.0016), b: clamp((19 - w) / 13, 0, 0.4), flex: flexOf(w), fb: w < 17 ? 4.5 : 8, zb: w < 17 ? 0.1 : 0.28, delay: j * 0.035 };
+}
+function physUngap() {
+  if (!PHY.gapEl) return;
+  PHY.gapEl = null; PHY.mode = "rise"; PHY.t0 = performance.now();
+  PHY.list.forEach((b) => { b.go = true; b.sv -= b.om * 50 * b.flex; });
+  run();
+}
+function physStop() {
+  cancelAnimationFrame(PHY.raf); PHY.raf = 0;
+  PHY.list.forEach((b) => { b.el.classList.remove("ph", "lean"); b.el.style.removeProperty("--pr"); b.el.style.removeProperty("--ps"); });
+  PHY.list = []; PHY.gapEl = null;
+}
+function paint(b) {
+  const deg = (b.th * 180) / Math.PI;
+  b.el.style.setProperty("--pr", (-deg * (1 - b.b)).toFixed(2) + "deg");
+  b.el.style.setProperty("--ps", (deg * b.b + b.s).toFixed(2) + "deg");
+}
+function run() {
+  if (PHY.raf) return;
+  PHY.last = performance.now(); PHY.start = PHY.last;
+  const step = (now) => {
+    const dt = Math.min(0.033, (now - PHY.last) / 1000); PHY.last = now;
+    const el = (now - PHY.start) / 1000;
+    let busy = false;
+    const L = PHY.list;
+    for (let n = 0; n < 4; n++) {
+      const h = dt / 4;
+      for (let k = 0; k < L.length; k++) {
+        const b = L[k];
+        if (PHY.mode === "fall") {
+          const pr = L[k - 1];
+          let lim = b.tgt, limRate = 0;
+          if (k > 0 && pr) { const f = pr.tgt > 0 ? clamp(pr.th / pr.tgt, 0, 1) : 0; lim = b.tgt * f; limRate = pr.tgt > 0 ? (b.tgt / pr.tgt) * pr.om : 0; }
+          b.om += b.A * (Math.sin(b.th) + 0.04) * h;
+          b.om *= 1 - 0.6 * h;
+          b.th += b.om * h;
+          if (b.th >= lim) {
+            const imp = b.om - limRate;
+            b.th = lim;
+            if (imp > 0.05) { b.om = limRate - imp * 0.28; b.sv += imp * 55 * b.flex; } else b.om = Math.min(b.om, limRate);
+          }
+          if (b.th < 0) { b.th = 0; b.om = Math.max(0, b.om); }
+        } else if (el > b.delay) {
+          const w0 = 2 * Math.PI * 2.6;
+          b.om += (-w0 * w0 * b.th - 2 * 0.6 * w0 * b.om) * h;
+          b.th += b.om * h;
+        }
+        const wb = 2 * Math.PI * b.fb;
+        b.sv += (-wb * wb * b.s - 2 * b.zb * wb * b.sv) * h;
+        b.s += b.sv * h;
+      }
+    }
+    for (const b of L) {
+      paint(b);
+      const target = PHY.mode === "fall" ? b.tgt : 0;
+      if (Math.abs(b.om) > 0.01 || Math.abs(b.s) > 0.05 || Math.abs(b.sv) > 0.5 || Math.abs(b.th - target) > 0.002) busy = true;
+    }
+    if (busy && el < 6) { PHY.raf = requestAnimationFrame(step); return; }
+    PHY.raf = 0;
+    if (PHY.mode === "rise") physStop();
+    else L.forEach((b) => { b.s = 0; b.sv = 0; b.th = b.tgt; paint(b); b.el.classList.remove("ph"); });
+  };
+  PHY.raf = requestAnimationFrame(step);
+}
+
+// ---------- views opened by features (zoomed scenes) share the back button ----------
+const VIEWS = [];
+function openView(close) {
+  const v = { close };
+  VIEWS.push(v);
+  history.pushState({ view: VIEWS.length }, "");
+  return () => { if (VIEWS.includes(v)) history.back(); };
+}
+
+// ---------- the API features get ----------
+const tray = $("#tray");
+const api = {
+  bus, emit, on: (t, f) => bus.addEventListener(t, (e) => { try { f(e.detail || {}); } catch (err) { console.error(err); } }),
+  get CAT() { return CAT; }, get BY() { return BY; }, get ORDER() { return ORDER; }, COL, CLOTH, READ, POS, SEEN, OPENS, BORN,
+  get READING() { return READING; }, get BUSY() { return BUSY; }, get SIDE() { return SIDE; }, get pf() { return pf; }, get doc() { return doc; },
+  get G() { return G; }, get PAGES() { return PAGES; }, get N() { return N; }, get HOLD() { return HOLD; }, get KEY() { return KEY; },
+  get items() { return TORN; }, get bundles() { return BUND; },
+  ready(f) { if (CAT) f(); else bus.addEventListener("start", () => f(), { once: true }); },
+  $, esc, hash, rnd, clamp, keep, mb, small, dims, spineEl, marks, layout, short,
+  openBook: (x, opt = {}) => openBook(x, null, opt), closeReq, store,
+  fetchPdf, pdfLib, pdfOpts, srcBytes, pjsDoc, pdfLibMod, freeDoc, paperOf, paperize, snapshot, ragged,
+  pageUnder, curIdx: () => (pf ? pf.getCurrentPageIndex() : 0), flipTo: (i) => pf && pf.flip(i), turn: (d) => pf && (d > 0 ? pf.flipNext() : pf.flipPrev()),
+  hold, release,
+  tray: { add(el, order = 0) { el.classList.add("tool"); el.style.order = order; tray.append(el); return el; } },
+  slot: (name) => document.querySelector(`[data-slot="${name}"]`),
+  openView,
+  ac, burst, tone, SFX, buzz,
+  kinds: KINDS, register(k, def) { KINDS[k] = def; if (SIDE) renderItems(); },
+  addItem, itemsChanged, saveItems: saveTorn, renderItems, renderPiles, dropItem: drop, thingOf, idsOf, flyToTable,
+  hide(id) { AWAY.add(id); if (SIDE) renderItems(); }, unhide(id) { AWAY.delete(id); if (SIDE) renderItems(); },
+  target(t) { TARGETS.push(t); }, pdfHook: PDFHOOK, bump() { REV++; JOBS.clear(); }, prebuild, makePdf,
+  label: (t) => { const K = kindOf(t); try { return K && K.label ? K.label(t) : ""; } catch (e) { return ""; } },
+  shelf: { gap: (el) => physGap(el), ungap: () => physUngap() },
+  rooms: { room, desk, reader, box, side: sideEl, stable, mesa, mesaR, card },
+};
+window.LECTURAS = api;
+
+const FEATS = ["mail", "window", "seasons", "cat", "wear", "pen", "notes", "lens", "cut", "type", "timer", "board", "drawer", "chess"];
+function loadFeatures() {
+  for (const f of FEATS) {
+    import(`./feat/${f}.js`).then((m) => {
+      const l = document.createElement("link"); l.rel = "stylesheet"; l.href = `feat/${f}.css`; l.onerror = () => l.remove();
+      document.head.append(l);
+      try { m.default(api); } catch (e) { console.error(f, e); }
+    }, (e) => console.warn("feat", f, e && e.message));
+  }
 }
 
 // ---------- boot ----------
-if (history.state && (history.state.read || history.state.side)) history.replaceState(null, "");
+if (history.state && (history.state.read || history.state.side || history.state.view)) history.replaceState(null, "");
 renderPiles();
 layout(false);
+loadFeatures();
 const saved = localStorage.getItem("k");
 if (saved) {
   start(ub(saved), true).catch((err) => {

@@ -53,9 +53,12 @@ body.deep #room, body.deep #desk { visibility:hidden; }
   background-image:linear-gradient(90deg, rgba(0,0,0,.42), rgba(255,255,255,.14) 22%, rgba(255,255,255,.04) 48%, rgba(0,0,0,.12) 75%, rgba(0,0,0,.45)), var(--cloth, none);
   border-radius:3px 3px 1px 1px; box-shadow:3px 0 5px rgba(0,0,0,.35);
   cursor:grab; touch-action:pan-y; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; outline:none;
+  transform:translateY(var(--ly, 0px)) rotate(var(--pr, 0deg)) skewX(var(--ps, 0deg)); transform-origin:0 100%;
   transition:transform .22s cubic-bezier(.3,.7,.3,1); }
-@media (hover:hover) { .bk:hover { transform:translateY(-7px); } }
-.bk.pick, .bk:focus-visible { transform:translateY(-12px); }
+@media (hover:hover) { .bk:hover { --ly:-7px; } }
+.bk.pick, .bk:focus-visible { --ly:-12px; }
+.bk.ph { transition:none; }
+.bk.lean, .bk.lean:hover { --ly:0px; }
 .bk.out { visibility:hidden; }
 .bk.in { animation:drop .55s cubic-bezier(.2,.8,.3,1) var(--d) backwards; }
 .bk.home { animation:home .6s cubic-bezier(.2,.8,.3,1) backwards; }
@@ -85,7 +88,7 @@ body.deep #room, body.deep #desk { visibility:hidden; }
 #desk .top::after { content:""; position:absolute; left:0; right:0; bottom:0; height:12px; background:linear-gradient(#3e2715, #24160b); }
 #desk .glow { position:absolute; inset:0; pointer-events:none; mix-blend-mode:screen;
   background:radial-gradient(ellipse 42% 130% at 86% 0%, rgba(255,205,130,.38), transparent 70%); }
-.mat { position:absolute; left:50%; top:20%; width:min(320px, 56vw); height:52%; transform:translateX(-50%); border-radius:4px;
+.mat { position:absolute; left:50%; top:20%; width:min(320px, 46vw); height:52%; transform:translateX(-50%); border-radius:4px;
   background:var(--leather, none), linear-gradient(#35553e, #24402d); outline:1px solid rgba(217,184,106,.55); outline-offset:-7px;
   box-shadow:inset 0 0 18px rgba(0,0,0,.55), 0 2px 0 rgba(0,0,0,.35); transition:box-shadow .25s, transform .25s; }
 #desk.ask .mat { animation:ask 1.6s ease-in-out infinite; }
@@ -94,6 +97,24 @@ body.deep #room, body.deep #desk { visibility:hidden; }
 @keyframes ask { 50% { box-shadow:inset 0 0 18px rgba(0,0,0,.45), 0 0 26px rgba(255,200,120,.35); } }
 .lamp { position:absolute; right:6vw; bottom:calc(var(--dh) * .3); width:clamp(64px, 9vw, 118px); height:auto; overflow:visible;
   filter:drop-shadow(0 6px 6px rgba(0,0,0,.5)); }
+
+/* places features fill (feat/*.js) */
+#wall { position:relative; max-width:1120px; height:clamp(130px, 22vh, 230px); margin:0 auto 22px; }
+#wall .zone { position:absolute; top:0; bottom:0; }
+#wall [data-slot="window"] { left:0; width:38%; }
+#wall [data-slot="chess"] { left:41%; width:18%; }
+#wall [data-slot="cork"] { left:62%; right:0; }
+.dslot { position:absolute; top:8%; bottom:14%; }
+.dslot[data-slot="desk-l"] { left:calc(2.5vw + clamp(64px, 13vw, 150px) + 6px); right:calc(50% + min(160px, 23vw) + 6px); }
+.dslot[data-slot="desk-r"] { left:calc(50% + min(160px, 23vw) + 6px); right:calc(6vw + clamp(64px, 9vw, 118px) + 6px); }
+#tray { position:absolute; z-index:6; display:flex; align-items:center; justify-content:space-evenly; gap:4px; pointer-events:none; }
+#tray > * { pointer-events:auto; flex:none; }
+#reader:not(.land) #tray { left:96px; right:27vmin; bottom:0; height:var(--bb, 70px); flex-direction:row; }
+#reader.land #tray { left:0; width:var(--bl, 70px); top:var(--bt, 40px); bottom:76px; flex-direction:column; }
+.tool { width:var(--tool, 44px); height:var(--tool, 44px); position:relative; cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none; }
+.sslot { position:absolute; z-index:6; width:clamp(90px, calc(var(--D) * .3), 220px); aspect-ratio:1; }
+.sslot[data-slot="side-tl"] { left:2vw; top:2vh; }
+.sslot[data-slot="side-br"] { right:2vw; bottom:2vh; }
 
 /* library card */
 #card { position:fixed; z-index:30; left:0; top:0; width:min(280px, 82vw); padding:14px 16px 12px 18px; pointer-events:none;
@@ -174,10 +195,8 @@ body.open #f, .hk #f { display:none; }
 .cv.load { position:absolute; top:0; left:0; width:100%; height:100%; box-shadow:0 20px 40px rgba(0,0,0,.5); }
 #box.land .cv.load { left:50%; width:50%; }
 .prog { position:absolute; left:0; bottom:0; height:3px; width:0; background:linear-gradient(90deg, #c9a45c, #f3d98e); transition:width .2s; }
-.pg { overflow:hidden; background-color:#efe5cf; background-image:var(--fox, none), var(--grain, none); }
-.pg canvas { position:absolute; left:0; top:0; width:100%; height:100%; object-fit:contain;
-  mix-blend-mode:multiply; filter:sepia(.22) contrast(1.06) saturate(.85); }
-.pg .fx { position:absolute; inset:0; pointer-events:none; background-image:var(--grain, none); mix-blend-mode:multiply; opacity:.55; }
+.pg { overflow:hidden; background-color:var(--paper, #efe5cf); }
+.pg canvas { position:absolute; left:0; top:0; width:100%; height:100%; }
 .ep { overflow:hidden; background-color:#e8dcc0; background-image:var(--marble, none); background-size:300px 300px; }
 .pg::after, .ep::after { content:""; position:absolute; inset:0; pointer-events:none; }
 .pg.--left::after, .ep.--left::after { background:linear-gradient(270deg, rgba(60,40,20,.3), rgba(60,40,20,.07) 7%, transparent 15%, transparent 88%, rgba(60,40,20,.08)); }
@@ -186,9 +205,9 @@ body.open #f, .hk #f { display:none; }
 
 /* torn pages: the stub left in the book, the sheet that flies off */
 .pg.torn { background:none !important; }
-.pg.torn canvas, .pg.torn .fx { display:none; }
+.pg.torn > * { display:none !important; }
 .pg.torn::after { background:none !important; }
-.pg.torn::before { content:""; position:absolute; top:0; bottom:0; width:11%; background-color:#efe5cf; background-image:var(--grain, none); }
+.pg.torn::before { content:""; position:absolute; top:0; bottom:0; width:11%; background-color:var(--paper, #efe5cf); background-image:var(--grain, none); }
 .pg.torn.--right::before { left:0; clip-path:var(--stub-r); }
 .pg.torn.--left::before { right:0; clip-path:var(--stub-l); }
 .tornfly { position:absolute; z-index:7; pointer-events:none; }
@@ -224,7 +243,6 @@ body.open #mesa { display:block; }
 .it { position:absolute; width:calc(var(--D) * .2); transform:translate(-50%, -50%) rotate(var(--r)); z-index:1; touch-action:none; cursor:grab;
   filter:drop-shadow(0 3px 4px rgba(0,0,0,.45)); transition:filter .2s, scale .2s; user-select:none; -webkit-user-select:none; }
 .it .paper { width:100%; background-color:#efe5cf; background-size:cover; background-position:center; }
-.it.sel { scale:1.08; z-index:2; filter:drop-shadow(0 0 7px rgba(255,214,120,.95)) drop-shadow(0 10px 14px rgba(0,0,0,.5)); }
 .it.drag { z-index:10; cursor:grabbing; filter:drop-shadow(0 18px 18px rgba(0,0,0,.5)); }
 .it.new { animation:thunk .45s cubic-bezier(.2,.8,.3,1); }
 @keyframes thunk { from { scale:1.15; } }
@@ -232,8 +250,9 @@ body.open #mesa { display:block; }
 .bundle .top { position:relative; }
 .staple { position:absolute; left:8%; top:5%; width:20%; height:4px; border-radius:2px; transform:rotate(-38deg);
   background:linear-gradient(#f0f0f4, #8d8f96); box-shadow:0 1px 1px rgba(0,0,0,.5); }
-.stapler { position:absolute; left:58%; top:70%; width:calc(var(--D) * .26); z-index:3; cursor:pointer; overflow:visible;
-  filter:drop-shadow(0 6px 6px rgba(0,0,0,.5)); }
+.stapler { position:absolute; left:62%; top:72%; width:calc(var(--D) * .26); z-index:3; cursor:grab; overflow:visible; touch-action:none;
+  filter:drop-shadow(0 6px 6px rgba(0,0,0,.5)); transition:filter .2s; }
+.stapler.drag { cursor:grabbing; filter:drop-shadow(0 16px 12px rgba(0,0,0,.5)); }
 .stapler .arm { transform-box:view-box; transform-origin:126px 28px; }
 .stapler.press .arm { animation:press .3s ease-in; }
 @keyframes press { 45% { transform:rotate(7deg); } }
@@ -269,12 +288,16 @@ body.open #mesa { display:block; }
 </head>
 <body>
 
-<main id="room"><div id="case"></div></main>
+<main id="room">
+  <div id="wall"><div class="zone" data-slot="window"></div><div class="zone" data-slot="chess"></div><div class="zone" data-slot="cork"></div></div>
+  <div id="case"></div>
+</main>
 
 <div id="desk">
   <div class="top"></div>
   <div class="mat"></div>
   <div id="mesa" class="mesita" aria-label="Mesita"><div class="pile"></div></div>
+  <div class="dslot" data-slot="desk-l"></div><div class="dslot" data-slot="desk-r"></div>
   <svg class="lamp" viewBox="0 0 120 130" aria-hidden="true">
     <defs>
       <linearGradient id="brass" x1="0" x2="1"><stop offset="0" stop-color="#6d5426"/><stop offset=".5" stop-color="#e6c87e"/><stop offset="1" stop-color="#6d5426"/></linearGradient>
@@ -304,6 +327,7 @@ body.open #mesa { display:block; }
   <div id="box"></div>
   <a id="tag" target="_blank" rel="noopener">PDF</a>
   <div id="mesa-r" class="mesita" aria-label="Mesita"><div class="pile"></div></div>
+  <div id="tray"></div>
 </div>
 
 <div id="side">
@@ -343,6 +367,7 @@ body.open #mesa { display:block; }
       </g>
     </svg>
   </div>
+  <div class="sslot" data-slot="side-tl"></div><div class="sslot" data-slot="side-br"></div>
   <div id="bin" class="bin" aria-label="Papelera">
     <svg viewBox="0 0 80 92">
       <ellipse cx="40" cy="12" rx="32" ry="8" fill="#1f1d1a"/>
