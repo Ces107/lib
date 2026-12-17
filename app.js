@@ -1262,6 +1262,17 @@ function restAngle(x0, w, h, prev) {
   for (let th = st; th <= MAXLEAN; th += st) if (overlap(corners(x0, w, h, th), prev)) return th - st;
   return null;
 }
+function shelfSane() {
+  if (drag || READING || BUSY || PHY.gapEl || PHY.raf) return;
+  if (PHY.list.length) physStop();
+  caseEl.querySelectorAll(".bk.lean, .bk.ph, .bk.out").forEach((b) => {
+    b.classList.remove("lean", "ph", "out"); b.style.removeProperty("--pr"); b.style.removeProperty("--ps");
+  });
+  document.querySelectorAll("body > .ghost").forEach((g) => g.remove());
+}
+caseEl.addEventListener("pointerdown", shelfSane, true);
+addEventListener("focus", shelfSane);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) shelfSane(); });
 function physGap(el, still) {
   if (!el || PHY.gapEl === el) return;
   physStop();
@@ -1316,7 +1327,7 @@ function run() {
     }
     if (!done) { PHY.raf = requestAnimationFrame(step); return; }
     PHY.raf = 0;
-    if (PHY.mode === "rise") physStop();
+    if (PHY.mode === "rise") { physStop(); shelfSane(); }
     else PHY.list.forEach((b) => b.el.classList.remove("ph"));
   };
   PHY.raf = requestAnimationFrame(step);
@@ -1359,11 +1370,12 @@ const api = {
 };
 window.LECTURAS = api;
 
+const VER = new URL(import.meta.url).search;
 const FEATS = ["mail", "window", "seasons", "cat", "wear", "pen", "notes", "lens", "cut", "type", "timer", "board", "drawer", "chess"];
 function loadFeatures() {
   for (const f of FEATS) {
-    import(`./feat/${f}.js`).then((m) => {
-      const l = document.createElement("link"); l.rel = "stylesheet"; l.href = `feat/${f}.css`; l.onerror = () => l.remove();
+    import(`./feat/${f}.js${VER}`).then((m) => {
+      const l = document.createElement("link"); l.rel = "stylesheet"; l.href = `feat/${f}.css${VER}`; l.onerror = () => l.remove();
       document.head.append(l);
       try { m.default(api); } catch (e) { console.error(f, e); }
     }, (e) => console.warn("feat", f, e && e.message));
