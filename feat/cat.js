@@ -102,8 +102,8 @@ ${leg(36, false, "nb")}${leg(67, false, "nf")}
   let FALL = null, MYGAP = null;
 
   // ---------- where things are (px inside #case) ----------
-  const K = () => (api.small() ? 0.78 : 1);
-  const size = () => { const k = K(); return { w: Math.round(154 * k), h: Math.round(108 * k) }; };
+  const K = () => (api.small() ? 0.8 : 1);
+  const size = () => { const k = K(); return { w: Math.round(200 * k), h: Math.round(140 * k) }; };
   const shelves = () => [...caseEl.querySelectorAll(":scope > .shelf")];
   const floorY = (sh) => sh.offsetTop + sh.offsetHeight - 6;
   const bookX = (el) => { const row = el.parentElement, sh = row.parentElement; return sh.offsetLeft + row.offsetLeft + el.offsetLeft + el.offsetWidth / 2; };
