@@ -11,6 +11,8 @@
 .gramo { position:fixed; right:max(8px, 2vw); bottom:max(8px, 2vh); width:min(34vmin, 260px); aspect-ratio:1; z-index:9990;
   transform:translateX(130%); transition:transform .55s cubic-bezier(.2,.8,.2,1); pointer-events:none; filter:drop-shadow(0 10px 14px rgba(0,0,0,.5)); }
 .gramo.on { transform:none; pointer-events:auto; cursor:pointer; }
+.gramo .gv { width:100%; height:100%; display:block; }
+.gramo.on .gv ~ .pl { display:none !important; }
 .gramo img { width:100%; height:100%; display:block; user-select:none; -webkit-user-drag:none; }
 .gramo .pl { position:absolute; left:43.3%; top:47.7%; width:28%; aspect-ratio:1; transform:scaleY(.4); transform-origin:50% 50%; display:none; }
 .gramo.play .pl { display:block; }

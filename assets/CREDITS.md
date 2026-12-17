@@ -34,3 +34,5 @@ Only the colour/albedo map was used; each file was resized, recoloured or filter
 - 3d/models/xmas_tree.glb: "Christmas Tree" by Vice Cooper, https://poly.pizza/m/bmiq-VrAaCF, CC-BY 3.0
 - 3d/models/typewriter.glb ("1940s Typewriter", PBR, FBX→GLB, textures 1024 WebP): https://www.cgtrader.com/free-3d-models/household/other/1940s-typewriter, CGTrader Royalty Free licence (free download)
 - 3d/models/pigeon.glb ("Pigeon" low poly, FBX→GLB): CGTrader free download (Pigeon_Bird_Files), CGTrader Royalty Free licence
+- 3d/models/hourglass.glb ("Hour Glass" by Poly by Google, glass/sand restyled in code): https://poly.pizza/m/0nA658LJlU7, CC-BY 3.0
+- 3d/models/scissors.glb ("Scissors" by Rendercore, handles recoloured in code): https://poly.pizza/m/NLT4MQ8OH6, CC-BY 3.0

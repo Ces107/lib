@@ -165,6 +165,7 @@ function setup(api) {
 
   // ---------- turning the glass ----------
   let flipping = false;
+  const onFlip = [];
   function flip(o) {
     if (flipping) return;
     flipping = true; api.ac(); knock();
@@ -174,7 +175,7 @@ function setup(api) {
     a.onfinish = a.oncancel = () => {
       const now = Date.now();
       S.hg.t0 = now - topSand(now) * HG;   // the sand that had fallen is now on top
-      save(); schedule(); flipping = false; setDown(); tick();
+      save(); schedule(); flipping = false; setDown(); tick(); onFlip.forEach((f) => f());
     };
   }
   // ---------- the candle ----------
@@ -228,6 +229,9 @@ function setup(api) {
     raf = 0; vel = 0; o.lean = 0;
     o.flame.setAttribute("transform", "translate(15 -2.6) rotate(0)");
   }
+
+  // the real hourglass on the 3D desk (feat/desk3d.js) reads the sand and turns the glass through this
+  api.TIMER = { sand: () => topSand(Date.now()), running: () => running(Date.now()), flip: () => flip(deskHG), on: (f) => { onFlip.push(f); } };
 
   tick();
 }
