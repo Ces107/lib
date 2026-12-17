@@ -5,80 +5,57 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Lecturas</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Chivo:wght@400;600&family=Unbounded:wght@500;700&display=swap" rel="stylesheet">
 <style>
-/* Karel Martens (overprinted tiles) · Manises cobalt #1f4e9c + iron-gall ink #3b2f2a on white, read mark #7d8f5a
-   · Unbounded + Chivo · idea: the library's own shape, one tile per text, one row per theme (the hundreds digit)
-   · picture: a glazed-tile border that fills in as you read */
-:root { --ink:#3b2f2a; --co:#1f4e9c; --gr:#7d8f5a; --soft:#8a817c; --line:#e6e1dc; }
+/* Sober reading list: system type, black on white, one dark-blue link colour, thin grey rules. */
+:root { --ink:#1a1a1a; --soft:#6b6b6b; --line:#e2e2e2; --ac:#1d3f73; }
 * { box-sizing:border-box; }
-html,body { margin:0; background:#fff; color:var(--ink); font:16px/1.45 Chivo, system-ui, sans-serif; }
+html,body { margin:0; background:#fff; color:var(--ink); font:16px/1.5 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
 a { color:inherit; }
 button { font:inherit; color:inherit; background:none; border:0; padding:0; cursor:pointer; }
 
-/* tiles */
-.wall { display:grid; gap:5px; }
-.wall .r { display:flex; gap:5px; align-items:center; }
-.wall .r b { font:500 11px Unbounded, sans-serif; color:var(--soft); width:3em; }
-.t { width:14px; height:14px; border:1.5px solid var(--co); border-radius:2px; position:relative; }
-.t.on { background:var(--co); }
-.t.on::after { content:""; position:absolute; inset:2px -3px -3px 2px; background:var(--gr); mix-blend-mode:multiply; opacity:.55; border-radius:2px; }
-
-/* lock */
-#lock { min-height:100vh; display:flex; flex-direction:column; justify-content:center; padding:8vh 9vw; gap:42px; }
-#lock form { display:flex; gap:10px; max-width:420px; }
-#lock input { flex:1; font:500 18px Unbounded, sans-serif; letter-spacing:.08em; padding:12px 14px; border:2px solid var(--ink); border-radius:4px; outline:none; }
-#lock input:focus { border-color:var(--co); }
-#lock input.bad { border-color:#b3261e; animation:no .3s; }
-@keyframes no { 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)} }
-#lock button { width:52px; border-radius:4px; background:var(--co); color:#fff; font:700 20px Unbounded, sans-serif; }
+#lock { min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px; }
+#lock form { display:flex; gap:8px; width:100%; max-width:340px; }
+#lock input { flex:1; font:inherit; padding:10px 12px; border:1px solid #bbb; border-radius:4px; outline:none; }
+#lock input:focus { border-color:var(--ac); }
+#lock input.bad { border-color:#b3261e; }
+#lock button { padding:0 16px; border-radius:4px; background:var(--ink); color:#fff; }
 #lock button[disabled] { opacity:.4; }
 
-/* library */
-#lib { display:none; padding:40px 9vw 90px 9vw; max-width:1180px; }
-header { display:flex; align-items:flex-end; justify-content:space-between; gap:24px; flex-wrap:wrap; margin-bottom:34px; }
-h1 { font:700 28px Unbounded, sans-serif; margin:0; letter-spacing:-.01em; }
-h1 small { display:block; font:500 12px Unbounded, sans-serif; color:var(--soft); margin-top:6px; letter-spacing:.02em; }
-nav { display:flex; gap:4px; }
-nav button { padding:8px 14px; border-radius:4px; border:1.5px solid var(--line); font-weight:600; font-size:14px; }
-nav button.on { border-color:var(--co); background:var(--co); color:#fff; }
-#out { border:0; margin-left:10px; font-size:13px; color:var(--soft); text-decoration:underline; }
+#lib { display:none; padding:40px 24px 80px; max-width:900px; margin:0 auto; }
+header { display:flex; align-items:baseline; justify-content:space-between; gap:16px; margin-bottom:24px; border-bottom:1px solid var(--ink); padding-bottom:10px; }
+h1 { font-size:22px; font-weight:600; margin:0; }
+h1 small { font-size:14px; font-weight:400; color:var(--soft); margin-left:12px; }
+#out { font-size:14px; color:var(--soft); text-decoration:underline; }
 
-
-.it { display:grid; grid-template-columns:28px 56px 1fr auto; gap:4px 12px; align-items:start; padding:14px 0; border-top:1px solid var(--line); position:relative; }
-.mk { width:18px; height:18px; margin-top:3px; border:1.5px solid var(--co); border-radius:3px; }
-.it.read .mk { background:var(--co); box-shadow:3px 3px 0 var(--gr); }
+.it { display:grid; grid-template-columns:24px 44px 1fr auto; gap:2px 12px; align-items:start; padding:12px 0; border-bottom:1px solid var(--line); position:relative; }
+.mk { width:16px; height:16px; margin-top:4px; border:1px solid #999; border-radius:2px; }
+.it.read .mk { background:var(--ink); border-color:var(--ink); }
 .it.read .ti { color:var(--soft); }
-.cd { font:700 17px Unbounded, sans-serif; color:var(--co); line-height:1.4; }
-.ti { font-weight:600; text-decoration:none; }
-.ti:hover { color:var(--co); text-decoration:underline; }
+.cd { color:var(--soft); font-variant-numeric:tabular-nums; }
+.ti { font-weight:600; color:var(--ac); text-decoration:none; }
+.ti:hover { text-decoration:underline; }
 .au { font-size:14px; }
 .au em { font-style:normal; color:var(--soft); }
-.rd { font-size:13px; color:var(--soft); margin-top:3px; }
-.dl { font-size:12px; color:var(--soft); white-space:nowrap; padding-top:3px; display:flex; gap:10px; align-items:center; }
-.dl button { width:30px; height:30px; border:1.5px solid var(--line); border-radius:4px; display:grid; place-items:center; }
-.dl button:hover { border-color:var(--co); }
-.dl svg { width:14px; height:14px; stroke:var(--co); fill:none; stroke-width:2; }
-.bar { position:absolute; left:0; bottom:-1px; height:3px; background:var(--co); width:0; transition:width .15s; }
+.rd { font-size:13px; color:var(--soft); margin-top:2px; }
+.dl { font-size:13px; color:var(--soft); white-space:nowrap; display:flex; gap:8px; align-items:center; }
+.dl button { width:28px; height:28px; border:1px solid var(--line); border-radius:4px; display:grid; place-items:center; }
+.dl button:hover { border-color:#999; }
+.dl svg { width:14px; height:14px; stroke:var(--ink); fill:none; stroke-width:1.6; }
+.bar { position:absolute; left:0; bottom:-1px; height:2px; background:var(--ac); width:0; transition:width .15s; }
 
 @media (max-width:640px) {
-  #lib { padding:28px 20px 70px; }
-  .it { grid-template-columns:24px 44px 1fr; }
-  .dl { grid-column:3; padding-top:6px; }
-  .cd { font-size:14px; }
-  h1 { font-size:22px; }
+  #lib { padding:24px 16px 60px; }
+  .it { grid-template-columns:22px 36px 1fr; }
+  .dl { grid-column:3; padding-top:4px; }
 }
 </style>
 </head>
 <body>
 
 <div id="lock">
-  <div class="wall" id="wall"></div>
   <form id="f" autocomplete="off">
     <input id="pw" type="password" placeholder="Contraseña" aria-label="Contraseña" autofocus>
-    <button id="go" aria-label="Entrar">→</button>
+    <button id="go">Entrar</button>
   </form>
 </div>
 
@@ -93,15 +70,6 @@ nav button.on { border-color:var(--co); background:var(--co); color:#fff; }
 </div>
 
 <script>
-// Wall on the lock screen: one row per theme, one tile per text (counts of the catalogue).
-const SHAPE = [["1",9],["2",10],["3",8],["4",3],["5",13],["6",7],["7",10],["8",9],["9",7]];
-const wall = document.getElementById("wall");
-for (const [d, n] of SHAPE) {
-  const r = document.createElement("div"); r.className = "r";
-  r.innerHTML = `<b>${d}00</b>` + '<i class="t"></i>'.repeat(n);
-  wall.append(r);
-}
-
 const S = crypto.subtle;
 const ub = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 const bu = (u) => btoa(String.fromCharCode(...u));
@@ -137,12 +105,9 @@ document.getElementById("f").addEventListener("submit", async (e) => {
   e.preventDefault();
   const pw = document.getElementById("pw"), go = document.getElementById("go");
   go.disabled = true;
-  const tiles = [...wall.querySelectorAll(".t")];
-  let i = 0; const tick = setInterval(() => tiles[i++ % tiles.length].classList.toggle("on"), 12);
   const raw = await getKey(pw.value);
-  clearInterval(tick); tiles.forEach((t) => t.classList.remove("on"));
   go.disabled = false;
-  if (!raw) { pw.classList.remove("bad"); void pw.offsetWidth; pw.classList.add("bad"); pw.select(); return; }
+  if (!raw) { pw.classList.add("bad"); pw.select(); return; }
   localStorage.setItem("k", bu(raw));
   try { await start(raw); } catch (err) { localStorage.removeItem("k"); pw.classList.add("bad"); }
 });
