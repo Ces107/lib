@@ -46,11 +46,6 @@ nav button { padding:8px 14px; border-radius:4px; border:1.5px solid var(--line)
 nav button.on { border-color:var(--co); background:var(--co); color:#fff; }
 #out { border:0; margin-left:10px; font-size:13px; color:var(--soft); text-decoration:underline; }
 
-section { margin-top:46px; }
-h2 { font:500 15px Unbounded, sans-serif; margin:0 0 4px; display:flex; gap:12px; align-items:baseline; }
-h2 span { color:var(--co); }
-.band { display:flex; gap:4px; margin:10px 0 6px; flex-wrap:wrap; }
-.band .t { width:10px; height:10px; border-width:1.2px; }
 
 .it { display:grid; grid-template-columns:28px 56px 1fr auto; gap:4px 12px; align-items:start; padding:14px 0; border-top:1px solid var(--line); position:relative; }
 .mk { width:18px; height:18px; margin-top:3px; border:1.5px solid var(--co); border-radius:3px; }
@@ -91,8 +86,6 @@ h2 span { color:var(--co); }
   <header>
     <h1>Lecturas<small id="count"></small></h1>
     <nav>
-      <button data-v="o" class="on">Orden de lectura</button>
-      <button data-v="t">Temas</button>
       <button id="out">salir</button>
     </nav>
   </header>
@@ -137,7 +130,7 @@ async function start(raw) {
   CAT = JSON.parse(new TextDecoder().decode(await open(KEY, buf)));
   document.getElementById("lock").style.display = "none";
   document.getElementById("lib").style.display = "block";
-  render("o");
+  render();
 }
 
 document.getElementById("f").addEventListener("submit", async (e) => {
@@ -155,10 +148,6 @@ document.getElementById("f").addEventListener("submit", async (e) => {
 });
 
 document.getElementById("out").onclick = () => { localStorage.removeItem("k"); location.reload(); };
-document.querySelectorAll("nav button[data-v]").forEach((b) => b.onclick = () => {
-  document.querySelectorAll("nav button[data-v]").forEach((x) => x.classList.toggle("on", x === b));
-  render(b.dataset.v);
-});
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const mb = (b) => (b / 1048576).toFixed(b < 1048576 ? 2 : 1).replace(".", ",") + " MB";
@@ -175,26 +164,12 @@ function row(x) {
     <i class="bar"></i></div>`;
 }
 
-function band(items) {
-  return `<div class="band">${items.map((x) => `<i class="t${READ.has(x.c) ? " on" : ""}"></i>`).join("")}</div>`;
-}
-
-function render(v) {
+function render() {
   const by = Object.fromEntries(CAT.items.map((x) => [x.c, x]));
-  let groups;
-  if (v === "t") {
-    groups = CAT.themes.map((t) => ({ k: t.id, name: t.name, items: CAT.items.filter((x) => x.t === t.id) }));
-  } else {
-    const used = new Set();
-    groups = CAT.stages.map((s, i) => {
-      s.codes.forEach((c) => used.add(c));
-      return { k: String(i + 1), name: s.name, items: s.codes.map((c) => by[c]).filter(Boolean) };
-    });
-    groups.push({ k: "·", name: "Cuando surja el asunto", items: CAT.items.filter((x) => !used.has(x.c)) });
-  }
+  const order = [...new Set(CAT.stages.flatMap((s) => s.codes))].map((c) => by[c]).filter(Boolean);
+  const rest = CAT.items.filter((x) => !order.includes(x));
   document.getElementById("count").textContent = `${CAT.items.length} textos · ${READ.size} leídos`;
-  document.getElementById("list").innerHTML = groups.map((g) =>
-    `<section><h2><span>${esc(g.k)}</span>${esc(g.name)}</h2>${band(g.items)}${g.items.map(row).join("")}</section>`).join("");
+  document.getElementById("list").innerHTML = [...order, ...rest].map(row).join("");
 }
 
 async function fetchPdf(c, bar) {
@@ -218,7 +193,7 @@ document.getElementById("list").addEventListener("click", async (e) => {
   if (e.target.closest(".mk")) {
     READ.has(c) ? READ.delete(c) : READ.add(c);
     localStorage.setItem("read", JSON.stringify([...READ]));
-    render(document.querySelector("nav button.on").dataset.v);
+    render();
     return;
   }
   if (e.target.closest(".get")) {
