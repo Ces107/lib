@@ -12,3 +12,18 @@ Only the colour/albedo map was used; each file was resized, recoloured or filter
 - tex/paper.jpg: Paper 001 by ambientCG (Lennart Demes), https://ambientcg.com/view?id=Paper001, CC0 (greyscale, high-key, show-through band patched out)
 - tex/wall.jpg: Plaster 004 by ambientCG (Lennart Demes), https://ambientcg.com/view?id=Plaster004, CC0 (recoloured dark green-grey)
 - tex/brass.jpg: Metal 009 by ambientCG (Lennart Demes), https://ambientcg.com/view?id=Metal009, CC0 (recoloured brass)
+- 3d/models/wooden_table_02.glb: https://polyhaven.com/a/wooden_table_02, CC0 (textures 512 webp, meshopt)
+- 3d/models/side_table_01.glb: https://polyhaven.com/a/side_table_01, CC0
+- 3d/models/ArmChair_01.glb: https://polyhaven.com/a/ArmChair_01, CC0
+- 3d/models/dining_chair_02.glb: https://polyhaven.com/a/dining_chair_02, CC0
+- 3d/models/desk_lamp_arm_01.glb: https://polyhaven.com/a/desk_lamp_arm_01, CC0
+- 3d/tex/walnut_* (col, nor, rough): https://ambientcg.com/view?id=Wood066, CC0
+- 3d/tex/floor_* (col, nor, rough, ao): https://ambientcg.com/view?id=WoodFloor051, CC0
+- 3d/tex/leather_* (nor, rough): https://ambientcg.com/view?id=Leather037, CC0
+- 3d/tex/plaster_* (col, nor, rough): https://ambientcg.com/view?id=Plaster001, CC0
+- ../vendor/three/ (three.js r170 + GLTFLoader, CSS3DRenderer, RoomEnvironment, meshopt decoder): https://threejs.org, MIT
+- 3d/gramophone.glb, 3d/record.glb ("Gramophone" by Don Carson, split into Body/Platter/Record/Tonearm): https://poly.pizza/m/9MZ0sCt1REv, CC-BY 3.0
+- 3d/computer.glb ("Computer 90s" by Charlie, screen given UVs): https://poly.pizza/m/Bw55oYsbp8, CC-BY 3.0
+- 3d/candle.glb (Brass Candleholders, holder 01): https://polyhaven.com/a/brass_candleholders, CC0
+- window/*.jpg: crops of Poly Haven HDRI tonemapped photos (https://polyhaven.com/a/<id>), CC0: horn-koppe_spring, sunset_meadow_path, kloppenheim_02, evening_meadow, meadow, kloppenheim_07, autumn_hill_view, autumn_forest_04, dark_autumn_forest (night-graded), autumn_road, snowy_hillside, stierberg_sunrise, night_bridge, snowy_forest_path_01
+- fonts/*.woff2: IM Fell English (Igino Marini), Cormorant Garamond, Libre Caslon Text/Display; Google Fonts via Fontsource, SIL OFL 1.1

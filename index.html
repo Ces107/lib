@@ -301,7 +301,9 @@ html.d3, html.d3 body { overflow:hidden; height:100%; }
 .d3 body::after { display:none; }
 .d3 #room { position:fixed; inset:0; visibility:hidden; pointer-events:none; overflow:hidden; }
 .d3 .m3d { left:0 !important; top:0 !important; right:auto !important; bottom:auto !important; pointer-events:auto; }
-.d3 #wall { margin:0; max-width:none; }
+.d3 #wall { margin:0; max-width:none; pointer-events:none !important; }
+.d3 #wall .zone { pointer-events:none; }
+.d3 #wall .zone > * { pointer-events:auto; }
 .d3 #desk { position:absolute; height:150px; z-index:auto; }
 .d3 #desk .top, .d3 #desk .glow, .d3 #desk .lamp, .d3 .mat.stand { display:none; }
 .d3 .mat { opacity:0; pointer-events:none !important; outline:0; animation:none !important; }
@@ -407,6 +409,6 @@ html.d3, html.d3 body { overflow:hidden; height:100%; }
 </div>
 
 <script src="vendor/page-flip.js?v=1"></script>
-<script type="module" src="app.js?v=20261217161327"></script>
+<script type="module" src="app.js?v=20261217162620"></script>
 </body>
 </html>

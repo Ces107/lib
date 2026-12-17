@@ -180,17 +180,18 @@ form.addEventListener("submit", async (e) => {
 
 // ---------- library card ----------
 let carded = null;
-function showCard(el) {
+function showCard(el, rect) {
   const x = BY[el.dataset.c]; if (!x) return;
   carded = el;
   card.innerHTML = `<b>${x.c}</b><h3>${esc(x.o)}</h3><p>${esc(x.a)}${x.y ? " · " + esc(x.y) : ""}</p>` +
     `${x.l ? `<p class="rd">${esc(x.l)}</p>` : ""}<p class="mt">${x.p ? x.p[0] + " págs. · " : ""}${mb(x.b)}</p>`;
   card.classList.add("on");
-  const r = el.getBoundingClientRect(), cw = card.offsetWidth, ch = card.offsetHeight;
+  const r = rect || el.getBoundingClientRect(), cw = card.offsetWidth, ch = card.offsetHeight;
   const left = clamp(r.left + r.width / 2 - cw / 2, 10, innerWidth - cw - 10);
   let top = r.top - ch - 16;
   if (top < 10) top = r.bottom + 16;
-  top = Math.max(10, Math.min(top, desk.getBoundingClientRect().top - ch - 10));
+  if (!rect) top = Math.max(10, Math.min(top, desk.getBoundingClientRect().top - ch - 10));
+  top = clamp(top, 10, innerHeight - ch - 10);
   card.style.left = left + "px"; card.style.top = top + "px";
   desk.classList.add("ask");
 }
@@ -677,6 +678,10 @@ function closeReq() {
   if (history.state && history.state.read) history.back(); else close();
 }
 addEventListener("popstate", () => {
+  // the entry popped belongs to whatever is on top: a book or the side table opened over a view closes first
+  const hs = history.state || {};
+  if (READING && !hs.read) { close(); return; }
+  if (SIDE && !READING && !hs.side) { shutSide(); return; }
   if (VIEWS.length) { const v = VIEWS.pop(); try { v.close(); } catch (e) { console.error(e); } return; }
   if (READING) close(); else if (SIDE) shutSide();
 });
@@ -1494,6 +1499,10 @@ const api = {
   label: (t) => { const K = kindOf(t); try { return K && K.label ? K.label(t) : ""; } catch (e) { return ""; } },
   shelf: { gap: (el) => physGap(el), ungap: () => physUngap(), busy: (c, on) => (on ? FREE.add(c) : FREE.delete(c)) },
   rooms: { room, desk, reader, box, side: sideEl, stable, mesa, mesaR, card },
+  // the library card at a screen rect (the 3D bookcase has no DOM spine to measure)
+  card: { show: (c, rect) => showCard({ dataset: { c } }, rect), hide: () => hideCard() },
+  three: null,
+  ready3d(f) { if (api.three) f(api.three); else bus.addEventListener("three", () => f(api.three), { once: true }); },
 };
 window.LECTURAS = api;
 
@@ -1513,7 +1522,8 @@ function loadFeatures() {
 if (history.state && (history.state.read || history.state.side || history.state.view)) history.replaceState(null, "");
 renderPiles();
 layout(false);
-loadFeatures();
+// the 3D study first (features may mount things in it), then the features; without WebGL the DOM room stays
+import(`./scene3d.js${VER}`).then((m) => m.default(api)).catch((e) => console.warn("3d", e)).finally(loadFeatures);
 const saved = localStorage.getItem("k");
 if (saved) {
   start(ub(saved), true).catch((err) => {
