@@ -1,0 +1,46 @@
+/* hourglass and candle: on the desk and in the reader's tray */
+.tm-desk { position:absolute; inset:0; display:flex; justify-content:center; align-items:flex-end; pointer-events:none; }
+.tm-desk > div { pointer-events:auto; height:100%; flex:none; }
+.tm-desk .tm-hg { aspect-ratio:40 / 80; height:92%; }
+.tm-desk .tm-cd { aspect-ratio:30 / 80; }
+.tm-hg, .tm-cd { cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+.tm-hg svg, .tm-cd svg { display:block; width:100%; height:100%; overflow:visible; }
+.tm-hg svg { filter:drop-shadow(1px 4px 3px rgba(0,0,0,.5)); }
+.tm-cd svg { filter:drop-shadow(1px 4px 3px rgba(0,0,0,.45)); }
+
+/* sand */
+.tm-hg .fall { opacity:0; transition:opacity .3s; }
+.tm-hg.run .fall { opacity:.95; }
+.tm-hg.anim.run .fall { animation:tmFall .35s linear infinite; }
+@keyframes tmFall { to { stroke-dashoffset:-2.3; } }
+
+/* flame */
+.tm-cd .flame { opacity:0; transition:opacity .4s; }
+.tm-cd.lit .flame { opacity:1; }
+.tm-cd .fl { transform-box:fill-box; transform-origin:50% 100%; }
+.tm-cd .halo { transform-box:fill-box; transform-origin:50% 50%; }
+.tm-cd.anim.lit .fl { animation:tmFlick 1.9s ease-in-out infinite; }
+.tm-cd.anim.lit .halo { animation:tmHalo 2.6s ease-in-out infinite; }
+.tm-cd.catch .fl { animation:tmCatch .7s ease-out; }
+@keyframes tmFlick {
+  0%, 100% { transform:scale(1, 1) skewX(0deg); }
+  17% { transform:scale(.96, 1.06) skewX(2deg); }
+  29% { transform:scale(1.03, .94) skewX(-1.5deg); }
+  46% { transform:scale(.98, 1.09) skewX(1deg); }
+  63% { transform:scale(1.02, .97) skewX(-2.5deg); }
+  81% { transform:scale(.97, 1.04) skewX(1.5deg); }
+}
+@keyframes tmHalo { 0%, 100% { opacity:.85; transform:scale(1); } 40% { opacity:1; transform:scale(1.08); } 70% { opacity:.75; transform:scale(.95); } }
+@keyframes tmCatch { 0% { transform:scale(1.8, 2.2); } 40% { transform:scale(.7, .8); } 100% { transform:none; } }
+.tm-cd .wick { transition:stroke .6s; }
+.tm-cd.lit .wick { stroke:#14100c; }
+.tm-cd.out .wick { opacity:.5; }
+
+/* the warm light on the reading table while the candle burns */
+.tm-warm { position:absolute; inset:0; pointer-events:none; opacity:0; transition:opacity 1.4s;
+  background:radial-gradient(circle at var(--wx, 6%) var(--wy, 88%), rgba(255,168,80,.2), rgba(255,150,60,.07) 32%, transparent 68%); }
+.tm-warm.on { opacity:1; animation:tmWarm 3.3s linear infinite; }
+@keyframes tmWarm {
+  0% { opacity:.8; } 11% { opacity:.95; } 19% { opacity:.72; } 33% { opacity:1; } 47% { opacity:.82; }
+  58% { opacity:.93; } 71% { opacity:.7; } 86% { opacity:.9; } 100% { opacity:.8; }
+}

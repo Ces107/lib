@@ -1,0 +1,46 @@
+@import url("https://fonts.googleapis.com/css2?family=Caveat:wght@400..700&display=swap");
+
+/* Sticky notes: the pad in the tray, notes on the pages (box-shadow only, no filters inside the pages),
+   flags at the edge of the open book, tabs above the spines. */
+.notes-pad svg { display:block; width:100%; height:100%; overflow:visible; filter:drop-shadow(-1px 2px 2px rgba(0,0,0,.45)); }
+
+.snote { position:absolute; width:calc(var(--pw, 420px) * .26); aspect-ratio:1; box-sizing:border-box;
+  transform:translate(-50%, -50%) rotate(var(--r, 0deg));
+  background:
+    linear-gradient(180deg, rgba(120,90,0,.08), rgba(120,90,0,.02) 16%, transparent 17%),
+    linear-gradient(160deg, #fcea86, #f6d955 55%, #eecb43);
+  border-bottom-right-radius:7% 16%;
+  box-shadow:0 .5px 1px rgba(60,40,0,.3), 1px 5px 7px -3px rgba(40,25,0,.38);
+  pointer-events:auto; touch-action:none; cursor:grab; user-select:none; -webkit-user-select:none; }
+.snote::after { content:""; position:absolute; right:0; bottom:0; width:34%; height:24%; pointer-events:none;
+  border-bottom-right-radius:inherit; background:linear-gradient(140deg, transparent 52%, rgba(110,80,0,.1) 74%, rgba(255,255,255,.3)); }
+.snote .tx { position:absolute; inset:16% 9% 7% 10%; overflow:hidden; color:#1f2b5c;
+  font:700 calc(var(--pw, 420px) * .043 * var(--f, 1))/1.02 "Caveat", "Segoe Print", "Bradley Hand", cursive;
+  white-space:pre-wrap; overflow-wrap:anywhere; transition:opacity .15s; }
+.snote.ed .tx::after { content:""; display:inline-block; width:.08em; height:.85em; margin-left:.05em; vertical-align:-.08em;
+  background:#1f2b5c; animation:notes-caret 1.05s steps(1) infinite; }
+@keyframes notes-caret { 50% { opacity:0; } }
+.snote.fly { left:0; top:0; z-index:10; pointer-events:none; cursor:grabbing;
+  box-shadow:0 1px 1px rgba(60,40,0,.25), -6px 20px 18px -6px rgba(0,0,0,.42); }
+.snote.crum { background:
+    repeating-conic-gradient(from 17deg at 46% 54%, rgba(90,60,0,.16) 0 9deg, transparent 9deg 23deg, rgba(255,255,255,.22) 23deg 29deg, transparent 29deg 41deg),
+    radial-gradient(circle at 36% 32%, #fdf0a0, #efcd48 55%, #c49c2a);
+  box-shadow:inset -3px -4px 6px rgba(110,70,0,.35), 2px 8px 10px -3px rgba(0,0,0,.4); }
+.snote.crum .tx { opacity:0; }
+.notes-ta { position:fixed; left:0; top:0; width:64px; height:24px; margin:0; padding:0; border:0; outline:0; resize:none; overflow:hidden;
+  opacity:0; font-size:16px; color:transparent; background:transparent; caret-color:transparent; pointer-events:none; z-index:1; }
+
+.nflags { position:absolute; inset:0; z-index:3; pointer-events:none; }
+.nflag { position:absolute; display:block; pointer-events:auto; cursor:pointer; touch-action:manipulation;
+  background:linear-gradient(180deg, #fbe57e, #f2d04b 60%, #e3bd3a); box-shadow:0 1px 1.5px rgba(0,0,0,.4); }
+.nflag.r { border-radius:0 2px 2px 0; transform:rotate(var(--r, 0deg)); transform-origin:0 50%; }
+.nflag.l { border-radius:2px 0 0 2px; transform:rotate(var(--r, 0deg)); transform-origin:100% 50%; }
+.nflag::after { content:""; position:absolute; inset:-6px -4px; }
+
+.ntab { position:absolute; top:calc(-1 * var(--th, 9px)); width:5px; height:calc(var(--th, 9px) + 2px); z-index:1;
+  background:linear-gradient(90deg, var(--tc, #f6d955), #fbe78a 45%, var(--tc, #f6d955)); border-radius:1px 1px 0 0;
+  box-shadow:0 -1px 1px rgba(0,0,0,.18), inset -1px 0 0 rgba(120,90,0,.18); cursor:pointer; touch-action:manipulation;
+  transform-origin:50% 100%; }
+.ntab::after { content:""; position:absolute; left:-4px; right:-4px; top:-6px; bottom:0; }
+.ntab.wig { animation:notes-wig .5s ease-in-out; }
+@keyframes notes-wig { 20% { transform:rotate(-14deg); } 45% { transform:rotate(10deg); } 70% { transform:rotate(-5deg); } }

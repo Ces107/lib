@@ -1,0 +1,80 @@
+/* corkboard with red string (feat/board.js). The board is drawn at 1000x800 and scaled. */
+.bd-wall { position:absolute; inset:0; cursor:zoom-in; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; }
+.bd-frame { position:absolute; left:0; top:0; width:1000px; height:800px; transform-origin:0 0; }
+.bd-frame::before { content:""; position:absolute; inset:-24px; border-radius:5px;
+  background:var(--woodh, none), linear-gradient(135deg, #85573a, #5a3a22 45%, #3b2513);
+  box-shadow:0 16px 34px rgba(0,0,0,.6), inset 0 0 0 2px rgba(255,220,170,.14), inset 0 0 0 6px rgba(0,0,0,.22); }
+.bd-skin { position:absolute; inset:0; }
+.bd-cork { position:absolute; inset:0; background-color:#b4844f;
+  background-image:var(--bd-cork, none), radial-gradient(ellipse at 28% 18%, rgba(255,226,170,.22), transparent 62%), radial-gradient(ellipse at 50% 50%, transparent 52%, rgba(60,30,10,.38));
+  background-size:260px 260px, auto, auto; box-shadow:inset 0 3px 10px rgba(0,0,0,.6), inset 0 0 2px rgba(0,0,0,.5); }
+/* the bottom right corner of the cork lifts a little: it can be rolled */
+.bd-curl { position:absolute; right:0; bottom:0; width:54px; height:54px;
+  background:linear-gradient(315deg, transparent 50%, #e2cfa8 50%, #c4a87c 68%, #9b7a50);
+  box-shadow:-3px -3px 6px rgba(0,0,0,.28); border-top-left-radius:10px; }
+.bd-strip { position:absolute; box-sizing:border-box; padding:40px 18px 12px; transform-origin:50% 22px;
+  background-color:#f2ead6; background-image:var(--grain, none); color:#2a2119; border-radius:1px;
+  box-shadow:2px 6px 10px rgba(0,0,0,.35), 0 0 0 .6px rgba(60,40,20,.18); }
+.bd-strip p { margin:0; font:italic 400 30px/1.22 "EB Garamond", Georgia, serif; }
+.bd-strip small { display:block; margin-top:6px; font:400 16px/1.3 "EB Garamond", Georgia, serif; font-variant:small-caps;
+  letter-spacing:.04em; color:#6b5840; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.bd-threads, .bd-fx { position:absolute; left:0; top:0; width:1000px; height:800px; overflow:visible; pointer-events:none; }
+.bd-threads .t0, .bd-fx .t0 { fill:none; stroke:#7a0f10; stroke-width:3.6; stroke-linecap:round; }
+.bd-threads .t1, .bd-fx .t1 { fill:none; stroke:#d6352c; stroke-width:1.5; stroke-linecap:round; transform:translate(-.6px, -.8px); }
+.bd-threads .tw { fill:none; stroke:#a3181a; stroke-width:2.4; }
+.bd-fx .tmp { stroke-width:2.6; stroke-dasharray:none; }
+.bd-pins { position:absolute; inset:0; pointer-events:none; }
+.bd-pin { position:absolute; width:24px; height:24px; margin:-12px 0 0 -12px; border-radius:50%;
+  background:radial-gradient(circle at 36% 32%, rgba(255,255,255,.85), rgba(255,255,255,0) 34%), var(--pc, #b8231c);
+  box-shadow:inset -3px -4px 6px rgba(0,0,0,.38), 4px 6px 5px rgba(0,0,0,.42); transition:transform .15s; }
+.bd-pin.hot { transform:scale(1.45); }
+
+/* up close */
+.bd-view { position:fixed; inset:0; z-index:58; touch-action:none; user-select:none; -webkit-user-select:none; }
+.bd-back { position:absolute; inset:0; background:radial-gradient(ellipse at 50% 42%, rgba(24,18,12,.62), rgba(6,5,4,.9)); }
+.bd-view .bd-frame { cursor:default; touch-action:none; }
+.bd-view .bd-strip { cursor:grab; touch-action:none; }
+.bd-view .bd-strip.drag { cursor:grabbing; box-shadow:10px 22px 24px rgba(0,0,0,.45), 0 0 0 .6px rgba(60,40,20,.18); }
+.bd-rail { position:absolute; left:-24px; right:-24px; bottom:-24px; height:24px; cursor:ns-resize; border-radius:0 0 5px 5px;
+  background:linear-gradient(#6d4628, #4a2e18 60%, #2e1c0e); box-shadow:inset 0 2px 0 rgba(255,220,170,.16); }
+.bd-roll { display:none; position:absolute; left:-8px; right:-8px; border-radius:999px; pointer-events:none;
+  background:linear-gradient(180deg, #5e3c1f, #a77d4e 22%, #e6cfa4 44%, #c9a578 62%, #7d5732 86%, #4a2f17);
+  box-shadow:0 10px 14px rgba(0,0,0,.5); }
+
+/* the corner of cork that peeks into the reader */
+.bd-peek { position:absolute; z-index:8; top:-24px; right:-24px; width:clamp(78px, 15vmin, 124px); aspect-ratio:1; cursor:pointer;
+  transform:rotate(9deg); border-radius:4px; border:8px solid #5a3a22;
+  background-color:#b4844f; background-image:var(--bd-cork, none); background-size:130px 130px;
+  box-shadow:-6px 9px 18px rgba(0,0,0,.55), inset 0 2px 6px rgba(0,0,0,.5); transition:transform .2s cubic-bezier(.3,1.5,.5,1);
+  -webkit-tap-highlight-color:transparent; }
+.bd-peek.want { transform:rotate(9deg) scale(1.2); }
+.bd-peek .bd-ps { position:absolute; left:12%; bottom:16%; width:52%; height:20%; background:#f2ead6; transform:rotate(-7deg);
+  box-shadow:1px 3px 4px rgba(0,0,0,.35);
+  background-image:repeating-linear-gradient(transparent 0 4px, rgba(60,45,30,.35) 4px 5px); background-size:80% 100%; background-repeat:no-repeat; background-position:30% 50%; }
+.bd-peek .bd-pp { position:absolute; left:34%; bottom:33%; width:11px; height:11px; border-radius:50%;
+  background:radial-gradient(circle at 36% 32%, rgba(255,255,255,.85), rgba(255,255,255,0) 36%), #b8231c; box-shadow:2px 3px 3px rgba(0,0,0,.45); }
+.bd-peek .bd-pt { position:absolute; left:40%; bottom:37%; width:70%; height:2px; background:#c22a24; transform-origin:0 50%; transform:rotate(-24deg);
+  box-shadow:0 1px 0 rgba(90,10,10,.6); }
+
+/* the strip in the hand */
+.bd-lift { position:absolute; left:0; top:0; z-index:9; box-sizing:border-box; width:max-content; max-width:min(300px, 72vw);
+  padding:9px 12px 8px; pointer-events:none; background-color:#f3ebd7; background-image:var(--grain, none); color:#2a2119;
+  box-shadow:6px 14px 20px rgba(0,0,0,.45), 0 0 0 .6px rgba(60,40,20,.2); }
+.bd-lift p { margin:0; font:italic 400 15px/1.3 "EB Garamond", Georgia, serif; }
+.bd-lift small { display:block; margin-top:4px; font:400 10px/1.2 "EB Garamond", Georgia, serif; font-variant:small-caps; letter-spacing:.04em; color:#6b5840;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.bd-lift.wait { width:170px; height:30px;
+  background-image:repeating-linear-gradient(transparent 0 8px, rgba(60,45,30,.22) 8px 9px), var(--grain, none); }
+
+/* a long press on a page must not scroll, zoom or call the system menu */
+#reader .pg { touch-action:none; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
+
+/* the rolled poster on the side table, and on its way there */
+.it.k-poster { width:calc(var(--D) * .34); }
+.it .paper.bd-rollp, .bd-flyroll { position:relative; border-radius:999px; background-color:#e9dcbf !important;
+  background-image:linear-gradient(180deg, #8b7350, #e6d6b2 26%, #fff4dc 42%, #dccaa4 68%, #8e7552) !important; }
+.bd-flyroll { position:fixed; pointer-events:none; }
+.bd-rollp::before, .bd-flyroll::before { content:""; position:absolute; right:-1%; top:0; height:100%; aspect-ratio:.5; border-radius:50%;
+  background:repeating-radial-gradient(circle at 42% 50%, #efe3c8 0 2px, #b39a72 2px 3px); box-shadow:inset 0 0 3px rgba(0,0,0,.4); }
+.bd-rollp::after, .bd-flyroll::after { content:""; position:absolute; left:30%; top:-6%; bottom:-6%; width:3.5%; border-radius:2px;
+  background:linear-gradient(90deg, #7a0f10, #c22a24, #7a0f10); }

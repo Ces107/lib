@@ -325,7 +325,16 @@ function placeBox() {
   reader.style.setProperty("--bl", G.left + "px");
   reader.style.setProperty("--bt", G.top + "px");
   reader.style.setProperty("--bb", bb + "px");
-  reader.style.setProperty("--tool", Math.round(clamp(G.land ? G.left - 14 : bb - 12, 30, 56)) + "px");
+  sizeTray();
+}
+// tools shrink so all of them fit beside the book
+function sizeTray() {
+  if (!G) return;
+  const n = Math.max(1, $("#tray").children.length);
+  const bb = Math.max(0, innerHeight - G.top - G.ph);
+  const along = G.land ? innerHeight - G.top - 76 : innerWidth - 96 - innerWidth * 0.27;
+  const across = G.land ? G.left - 14 : bb - 12;
+  reader.style.setProperty("--tool", Math.round(clamp(Math.min(across, along / n - 6), 22, 56)) + "px");
 }
 
 function coverInner(x) {
@@ -1356,7 +1365,7 @@ const api = {
   fetchPdf, pdfLib, pdfOpts, srcBytes, pjsDoc, pdfLibMod, freeDoc, paperOf, paperize, snapshot, ragged,
   pageUnder, curIdx: () => (pf ? pf.getCurrentPageIndex() : 0), flipTo: (i) => pf && pf.flip(i), turn: (d) => pf && (d > 0 ? pf.flipNext() : pf.flipPrev()),
   hold, release,
-  tray: { add(el, order = 0) { el.classList.add("tool"); el.style.order = order; tray.append(el); return el; } },
+  tray: { add(el, order = 0) { el.classList.add("tool"); el.style.order = order; tray.append(el); sizeTray(); return el; } },
   slot: (name) => document.querySelector(`[data-slot="${name}"]`),
   openView,
   ac, burst, tone, SFX, buzz,

@@ -1,0 +1,3 @@
+/* the window above the bookcase (feat/window.js draws everything on the canvas) */
+.win-c { position:absolute; inset:0; width:100%; height:100%; display:block; cursor:pointer;
+  touch-action:manipulation; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; }

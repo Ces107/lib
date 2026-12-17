@@ -1,0 +1,52 @@
+/* the typewriter in its corner of the side-table view */
+.tw-mini { position:absolute; inset:0; cursor:pointer; transition:transform .2s; }
+.tw-mini svg { display:block; width:100%; height:100%; overflow:visible; filter:drop-shadow(0 8px 8px rgba(0,0,0,.55)); }
+@media (hover:hover) { .tw-mini:hover { transform:translateY(-3px) rotate(-1deg); } }
+
+/* the close-up */
+.tw-view { position:fixed; left:0; top:0; width:100%; height:100%; z-index:50; display:none; overflow:hidden; touch-action:none;
+  user-select:none; -webkit-user-select:none;
+  background:
+    radial-gradient(ellipse 70% 60% at 50% 38%, rgba(255,214,150,.2), transparent 70%),
+    radial-gradient(ellipse at 50% 50%, transparent 40%, rgba(0,0,0,.6)),
+    var(--woodh, none), linear-gradient(#5a3b22, #3a2414); }
+.tw-view.on { display:block; }
+.tw-light { position:absolute; inset:0; pointer-events:none;
+  background:radial-gradient(circle at 86% -10%, rgba(255,200,120,.22), transparent 50%); }
+
+.tw-pclip { position:absolute; left:0; right:0; top:0; overflow:hidden; cursor:grab; touch-action:none; z-index:1; }
+.tw-view.pull .tw-pclip { cursor:grabbing; }
+.tw-paper { position:absolute; left:0; top:0; width:var(--sw); height:calc(var(--sw) * 1.4142);
+  background-color:#f3eddc; background-image:var(--grain, none);
+  box-shadow:0 2px 0 rgba(0,0,0,.05), 0 10px 30px rgba(0,0,0,.35);
+  transition:transform .05s linear; will-change:transform; }
+.tw-view.ret .tw-paper, .tw-view.ret .tw-car { transition:transform .38s cubic-bezier(.3,.7,.25,1); }
+.tw-view.pull .tw-paper { transition:none; }
+.tw-txt { position:absolute; left:calc(var(--cw) * 7); top:calc(var(--cw) * 6); right:0;
+  font:400 var(--fs)/1 "Courier Prime", "Courier New", monospace; color:#1b1815; white-space:pre;
+  text-shadow:0 0 .6px rgba(25,20,15,.55); }
+.tw-l { position:absolute; left:0; height:1em; white-space:pre; }
+.tw-l span { display:inline-block; width:1ch; text-align:center; }
+
+.tw-car { position:absolute; left:0; top:0; z-index:2; overflow:visible; transition:transform .05s linear; will-change:transform;
+  filter:drop-shadow(0 6px 6px rgba(0,0,0,.45)); }
+.tw-lever { transform-box:fill-box; transform-origin:94% 100%; cursor:grab; }
+.tw-lhit { pointer-events:stroke; touch-action:none; }
+.tw-body { position:absolute; z-index:3; overflow:visible; filter:drop-shadow(0 -2px 6px rgba(0,0,0,.4)); }
+.tw-key { cursor:pointer; }
+.tw-bar { position:absolute; z-index:4; width:3px; border-radius:2px; opacity:0; pointer-events:none;
+  background:linear-gradient(#2a2826, #8d8f93 92%, #3b3a38); transform-origin:50% 100%; }
+.tw-guide { position:absolute; z-index:5; pointer-events:none;
+  background:linear-gradient(90deg, #8e9196, #eef0f2 30%, #a7aaae 60%, #6d7075);
+  clip-path:polygon(0 0, 34% 0, 50% 38%, 66% 0, 100% 0, 82% 100%, 18% 100%); }
+.tw-guide i { position:absolute; left:8%; right:8%; top:52%; height:40%;
+  background:linear-gradient(#1a1716 0 50%, #8c1f18 50%); }
+.tw-ta { position:fixed; left:50%; width:2px; height:2px; padding:0; border:0; margin:0; opacity:0; resize:none;
+  font-size:16px; color:transparent; background:transparent; caret-color:transparent; outline:0; z-index:0; }
+
+/* a typed sheet: on the table, and flying there */
+.it .paper.tw-typed { container-type:inline-size; position:relative; overflow:hidden; background-color:#f3eddc; background-image:var(--grain, none); background-size:auto; }
+.tw-typed pre, .tw-fly pre { margin:0; padding:8.1cqw 0 0 9.46cqw; font:400 2.25cqw/1 "Courier Prime", "Courier New", monospace;
+  color:#1f1b17; white-space:pre; overflow:hidden; }
+.tw-fly { position:fixed; z-index:70; container-type:inline-size; overflow:hidden; pointer-events:none;
+  background-color:#f3eddc; box-shadow:0 10px 18px rgba(0,0,0,.45); }

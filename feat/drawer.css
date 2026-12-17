@@ -1,0 +1,68 @@
+/* the secret drawer (feat/drawer.js) */
+.dw-front { --fh:clamp(18px, 2.6vh, 24px); position:absolute; z-index:1; left:50%; bottom:0; width:min(230px, 40vw); height:var(--fh);
+  transform:translateX(-50%); cursor:pointer; border-radius:2px 2px 0 0; touch-action:manipulation; -webkit-tap-highlight-color:transparent;
+  background:linear-gradient(180deg, rgba(255,220,170,.16), transparent 32%, rgba(0,0,0,.28)), var(--woodh, none), linear-gradient(#5e3c22, #3f2815);
+  box-shadow:0 0 0 1.5px #1a0f07, inset 0 1px 0 rgba(255,225,180,.24), inset 0 -2px 3px rgba(0,0,0,.4);
+  transition:transform .45s cubic-bezier(.3,.7,.3,1), box-shadow .45s; }
+.dw-front .dw-gap { position:absolute; inset:3px 7px; border:1px solid rgba(0,0,0,.32); box-shadow:0 1px 0 rgba(255,220,170,.1); pointer-events:none; }
+.dw-front.open { transform:translateX(-50%) translateY(2px) scale(1.015);
+  box-shadow:0 -3px 0 #090502, 0 0 0 1.5px #1a0f07, inset 0 1px 0 rgba(255,225,180,.24), inset 0 -2px 3px rgba(0,0,0,.4); }
+.dw-front.want .dw-esc { filter:drop-shadow(0 0 5px rgba(255,214,140,.95)); }
+.dw-esc { position:absolute; left:50%; top:7%; height:86%; aspect-ratio:24 / 30; transform:translateX(-50%); }
+.dw-esc > svg { display:block; width:100%; height:100%; }
+/* the key standing in the keyhole, seen from the front; it turns about the keyhole */
+.dw-lock { position:absolute; left:50%; top:47%; height:calc(var(--fh) * 1.5); aspect-ratio:30 / 46; transform-origin:50% 95.6%;
+  transform:translate(-50%, -95.6%) rotate(var(--a, 0deg)); cursor:grab; touch-action:none; -webkit-tap-highlight-color:transparent; }
+.dw-lock svg { display:block; width:100%; height:100%; overflow:visible; filter:drop-shadow(1px 2px 1.5px rgba(0,0,0,.5)); }
+
+/* the key lying on the desk */
+.dw-dkey { position:absolute; z-index:1; bottom:11px; left:calc(50% + min(115px, 20vw) + 10px); width:clamp(36px, 4.8vw, 52px);
+  transform:rotate(-8deg); cursor:grab; touch-action:none; -webkit-tap-highlight-color:transparent;
+  transition:transform .35s cubic-bezier(.3,.7,.3,1); }
+.dw-dkey.drag { transition:none; cursor:grabbing; z-index:5; filter:drop-shadow(0 8px 6px rgba(0,0,0,.45)); }
+.dw-dkey svg, .dw-pkey svg, .dw-fly svg { display:block; width:100%; height:auto; overflow:visible; }
+
+/* the key in the margin of a page (no filter here: it is inside the book) */
+.dw-pkey { position:absolute; z-index:1; width:12%; cursor:pointer; touch-action:none; -webkit-tap-highlight-color:transparent; }
+.dw-fly { position:absolute; z-index:12; pointer-events:none; }
+
+/* the drawer pulled out */
+.dw-view { position:fixed; inset:0; z-index:58; user-select:none; -webkit-user-select:none; }
+.dw-back { position:absolute; inset:0; background:radial-gradient(ellipse at 50% 40%, rgba(30,20,12,.6), rgba(6,4,3,.9)); }
+.dw-stage { position:absolute; left:50%; top:50%; width:min(620px, 94vw, 105vh); transform:translate(-50%, -50%); perspective:1100px; }
+.dw-drawer { position:relative; }
+.dw-tray { --wall:clamp(8px, 2.2vw, 14px); position:relative; aspect-ratio:1.3; transform:rotateX(34deg); transform-origin:50% 100%; border-radius:3px 3px 0 0;
+  background:radial-gradient(ellipse at 50% 30%, rgba(255,210,150,.2), transparent 70%), var(--woodh, none), linear-gradient(#8a5d38, #6b4528);
+  box-shadow:inset 0 0 0 var(--wall) #4e321c, inset 0 0 0 calc(var(--wall) + 2px) rgba(0,0,0,.4), inset 0 0 44px rgba(0,0,0,.55), 0 -10px 30px rgba(0,0,0,.35); }
+.dw-face { --fh:clamp(30px, 8vw, 54px); position:relative; height:var(--fh); margin:0 -1.5%; border-radius:0 0 4px 4px;
+  background:linear-gradient(180deg, rgba(255,225,180,.22), transparent 25%, rgba(0,0,0,.3)), var(--woodh, none), linear-gradient(#6a4529, #46291a);
+  box-shadow:0 16px 30px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,225,180,.3); }
+.dw-face .dw-lock { cursor:default; }
+
+.dw-bundle { position:absolute; left:52%; top:52%; width:46%; aspect-ratio:.72; transform:translate(-50%, -50%) rotate(-4deg); cursor:pointer;
+  -webkit-tap-highlight-color:transparent; }
+.dw-s2, .dw-s3, .dw-top { position:absolute; inset:0; background-color:#efe6cf; background-image:var(--grain, none); box-shadow:0 1px 2px rgba(0,0,0,.35); }
+.dw-s3 { transform:translate(3%, 2%) rotate(3deg); background-color:#e2d5b6; }
+.dw-s2 { transform:translate(-2%, 1%) rotate(-2deg); background-color:#e9ddc1; }
+.dw-top { box-sizing:border-box; padding:13% 10% 8%; overflow:hidden; color:#2b241d; box-shadow:0 2px 7px rgba(0,0,0,.42); }
+.dw-top b { display:block; text-align:center; font:700 clamp(5px, 1.45vw, 10px)/1.45 "Courier Prime", monospace; text-decoration:underline; letter-spacing:.02em; }
+.dw-lines { margin-top:11%; display:flex; flex-direction:column; gap:clamp(3px, .85vw, 6px); }
+.dw-lines i { display:block; height:1px; background:rgba(40,34,28,.55); }
+.dw-stamp { position:absolute; right:6%; top:3.5%; padding:1px 3px; border:1.5px double rgba(180,30,25,.6); color:rgba(180,30,25,.6); font-style:normal;
+  font:700 clamp(4px, 1.05vw, 8px)/1.1 Helvetica, Arial, sans-serif; letter-spacing:.06em; transform:rotate(7deg); }
+.dw-ring { position:absolute; right:4%; bottom:30%; width:40%; aspect-ratio:1; border-radius:50%;
+  background:radial-gradient(circle, rgba(130,80,35,.05) 0 56%, rgba(130,80,35,.32) 60%, rgba(130,80,35,.12) 64%, transparent 67%); }
+.dw-tw1 { position:absolute; left:62%; top:-3%; bottom:-3%; width:2.4%; background:repeating-linear-gradient(160deg, #c7a874 0 2px, #9c7c4a 2px 4px);
+  box-shadow:1px 0 2px rgba(0,0,0,.35); }
+.dw-tw2 { position:absolute; top:58%; left:-3%; right:-3%; height:1.7%; background:repeating-linear-gradient(70deg, #c7a874 0 2px, #9c7c4a 2px 4px);
+  box-shadow:0 1px 2px rgba(0,0,0,.35); }
+.dw-knot { position:absolute; left:63.2%; top:58.8%; width:7%; aspect-ratio:1; transform:translate(-50%, -50%); border-radius:50%;
+  background:radial-gradient(circle at 40% 35%, #d8bc88, #8c6c3e); box-shadow:0 1px 2px rgba(0,0,0,.4); }
+.dw-knot::before, .dw-knot::after { content:""; position:absolute; top:-35%; width:130%; height:75%; border:2px solid #b0915c; border-radius:50%; }
+.dw-knot::before { left:-120%; transform:rotate(-22deg); }
+.dw-knot::after { left:90%; transform:rotate(22deg); }
+.dw-pencil { position:absolute; left:6%; top:13%; width:32%; height:2.8%; transform:rotate(14deg);
+  background:linear-gradient(90deg, #d88f8f 0 6%, #b9b9b9 6% 9%, #e2b53a 9% 86%, #e8c99a 86% 95%, #333 95%);
+  clip-path:polygon(0 0, 86% 0, 100% 50%, 86% 100%, 0 100%); }
+.dw-clip { position:absolute; right:9%; top:15%; width:6%; aspect-ratio:.42; border:2px solid #9aa0a8; border-radius:40px; transform:rotate(-30deg);
+  box-shadow:1px 2px 2px rgba(0,0,0,.3); }

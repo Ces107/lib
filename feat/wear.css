@@ -1,0 +1,33 @@
+/* dust and wear on the spines (canvases inside .bk), motes in the lamp light, dog-ears in the open book */
+.bk > canvas.wr-wear { position:absolute; left:-3px; top:-3px; width:calc(100% + 6px); height:calc(100% + 6px);
+  pointer-events:none; z-index:1; }
+.bk > canvas.wr-dust { position:absolute; left:0; top:-4px; width:100%; height:calc(100% + 4px);
+  pointer-events:none; z-index:1; border-radius:3px 3px 1px 1px; }
+.bk.wr-r { border-radius:4px 4px 2px 2px; }
+.bk.wr-soft { border-radius:6px 6px 3px 3px; }
+.bk.wr-soft .tt { opacity:.88; }
+
+.wr-mote { position:fixed; z-index:16; pointer-events:none; border-radius:50%;
+  background:radial-gradient(circle, rgba(255,238,200,.95), rgba(255,212,140,.4) 55%, rgba(255,200,120,0) 72%); }
+
+/* a folded top corner: .u = the page underneath where the corner was, .f = the folded flap, .s = its shadow.
+   The fold line runs from the top-left to the bottom-right of the box. Left-hand pages are mirrored. */
+.wr-ear { position:absolute; top:0; right:0; width:clamp(16px, 11%, 48px); aspect-ratio:1; z-index:2;
+  cursor:pointer; touch-action:none; -webkit-tap-highlight-color:transparent; }
+.pg.--left > .wr-ear { right:auto; left:0; transform:scaleX(-1); }
+.wr-ear i { position:absolute; inset:0; display:block; pointer-events:none; }
+.wr-ear .u { clip-path:polygon(0 0, 100% 0, 100% 100%); background-color:var(--paper, #efe5cf);
+  background-image:linear-gradient(to top right, rgba(50,32,12,.3) 50%, rgba(50,32,12,.08) 66%, rgba(50,32,12,0) 100%); }
+.wr-ear .s { clip-path:polygon(0 0, 100% 100%, 0 100%); }
+.wr-ear .s1 { left:-1.5px; top:1px; right:0; bottom:-2px; background:rgba(45,28,10,.16); }
+.wr-ear .s2 { left:-3px; top:2px; right:0; bottom:-4px; background:rgba(45,28,10,.08); }
+.wr-ear .f { clip-path:polygon(0 0, 100% 100%, 0 100%); background-color:var(--paper, #efe5cf);
+  background-image:linear-gradient(to bottom left, rgba(70,48,24,0) 49%, rgba(70,48,24,.2) 50.5%, rgba(255,250,238,.2) 62%, rgba(70,48,24,.1) 100%);
+  transform-origin:50% 50%; backface-visibility:visible; }
+.wr-ear.new .f { animation:wr-fold .34s cubic-bezier(.3,.1,.3,1) reverse both; }
+.wr-ear.new .s, .wr-ear.new .u { animation:wr-fade .34s reverse both; }
+.wr-ear.go .f { animation:wr-fold .4s cubic-bezier(.45,0,.55,1) forwards; }
+.wr-ear.go .s { animation:wr-fade .2s forwards; }
+.wr-ear.go .u { animation:wr-fade .4s cubic-bezier(.9,0,1,1) forwards; }
+@keyframes wr-fold { to { transform:perspective(90px) rotate3d(1, 1, 0, 180deg); } }
+@keyframes wr-fade { to { opacity:0; } }

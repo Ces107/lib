@@ -1,0 +1,89 @@
+/* the room through the year (feat/seasons.js). Nothing here takes taps. */
+.ss-p svg { display:block; width:100%; height:auto; overflow:visible; }
+.ss-anim, .ss-pumpkin::after { animation-play-state:paused !important; }
+.ss-run .ss-anim, .ss-run .ss-pumpkin::after { animation-play-state:running !important; }
+
+/* on the bookcase */
+.ss-case { position:absolute; inset:0; z-index:4; pointer-events:none; }
+.ss-lights, .ss-glows, .ss-flags { position:absolute; top:0; overflow:visible; pointer-events:none; }
+.ss-flags { top:2px; }
+.ss-glows { will-change:opacity; animation:ss-tw 3.4s ease-in-out infinite alternate; }
+.ss-glows.g1 { animation-duration:4.7s; animation-delay:-1.3s; }
+.ss-glows.g2 { animation-duration:6.1s; animation-delay:-2.9s; }
+@keyframes ss-tw { from { opacity:.4; } to { opacity:1; } }
+.ss-top { position:absolute; bottom:100%; right:calc(var(--side, 18px) + 4%); display:flex; align-items:flex-end; gap:5px;
+  margin-bottom:-1px; pointer-events:none; }
+.ss-top .ss-p svg { filter:drop-shadow(2px 3px 2px rgba(0,0,0,.5)); }
+.ss-cone { width:clamp(18px, 2.4vw, 32px); }
+.ss-pumpkin { position:relative; width:clamp(32px, 4.2vw, 54px); }
+.ss-pumpkin::after { content:""; position:absolute; left:-60%; right:-60%; top:-30%; bottom:-40%; z-index:-1;
+  background:radial-gradient(closest-side, rgba(255,170,70,.32), transparent); animation:ss-pk 2.3s ease-in-out infinite alternate; }
+.ss-pumpkin .pkf { animation:ss-pk 1.7s ease-in-out infinite alternate; }
+@keyframes ss-pk { 0% { opacity:.72; } 40% { opacity:1; } 55% { opacity:.84; } 100% { opacity:.97; } }
+.ss-cone .stm { animation:ss-steam 3.6s ease-out infinite; }
+@keyframes ss-steam { 0% { opacity:0; transform:translateY(2px); } 45% { opacity:.9; } 100% { opacity:0; transform:translateY(-5px); } }
+
+/* the ninot, and its cremà */
+.ss-ninot { position:relative; width:clamp(38px, 5.2vw, 64px); aspect-ratio:60 / 90; }
+.ss-ninot > div { position:absolute; inset:0; }
+.ss-ninot .fig svg { filter:drop-shadow(2px 3px 2px rgba(0,0,0,.5)); }
+.ss-ninot .fl, .ss-ninot .ash { opacity:0; }
+.ss-ninot .fl { transform-origin:50% 100%; }
+.ss-ninot .f { transform-box:fill-box; transform-origin:50% 100%; }
+.ss-ninot .smk { position:absolute; left:38%; bottom:40%; width:34%; aspect-ratio:1; border-radius:50%; opacity:0; pointer-events:none;
+  background:radial-gradient(circle, rgba(64,60,58,.55), transparent 70%); }
+.ss-ninot .smk:nth-of-type(2) { left:18%; animation-delay:-1.1s !important; }
+.ss-ninot .smk:nth-of-type(3) { left:52%; animation-delay:-2.2s !important; }
+.ss-ninot.burn::after { content:""; position:absolute; left:-90%; right:-90%; top:-70%; bottom:-30%; z-index:-1; pointer-events:none;
+  background:radial-gradient(closest-side, rgba(255,140,50,.42), transparent); animation:ss-blaze 9.5s ease-in-out forwards; }
+@keyframes ss-blaze { 0% { opacity:0; } 15%, 70% { opacity:1; } 100% { opacity:0; } }
+.ss-ninot.burn .fig { animation:ss-char 8s ease-in forwards; }
+@keyframes ss-char { 0% { filter:none; } 45% { filter:brightness(.5) saturate(.4); } 85% { filter:brightness(.12); opacity:1; } 100% { filter:brightness(.05); opacity:0; } }
+.ss-ninot.burn .fl { animation:ss-flames 9.5s ease-in-out forwards; }
+@keyframes ss-flames { 0% { opacity:0; transform:scale(.3, .2); } 8% { opacity:1; transform:scale(.8, .6); } 55% { transform:scale(1.25, 1.4); }
+  80% { opacity:1; transform:scale(.9, .9); } 100% { opacity:0; transform:scale(.4, .12); } }
+.ss-ninot.burn .f { animation:ss-flick .28s ease-in-out infinite alternate; }
+.ss-ninot.burn .f.b { animation-duration:.21s; animation-delay:-.1s; }
+.ss-ninot.burn .f.c { animation-duration:.17s; animation-delay:-.05s; }
+@keyframes ss-flick { from { transform:scaleY(.88) skewX(-3deg); } to { transform:scaleY(1.08) skewX(3deg); } }
+.ss-ninot.burn .ash { animation:ss-ashin 9.5s forwards; }
+@keyframes ss-ashin { 0%, 62% { opacity:0; } 100% { opacity:1; } }
+.ss-ninot.burn .smk { animation:ss-smoke 3.2s ease-out infinite; }
+.ss-ninot.cool .smk { animation:ss-smoke 5s ease-out infinite; }
+@keyframes ss-smoke { 0% { opacity:0; transform:translateY(0) scale(.5); } 25% { opacity:.75; } 100% { opacity:0; transform:translateY(-170%) scale(1.9); } }
+.ss-ninot.ash .fig { opacity:0; }
+.ss-ninot.ash .ash { opacity:1; }
+.ss-ninot.ash .emb { opacity:.22; }
+.ss-ninot.burn .emb, .ss-ninot.cool .emb { animation:ss-emb 1.5s ease-in-out infinite alternate; }
+@keyframes ss-emb { from { opacity:.35; } to { opacity:1; } }
+
+/* dry leaves on the planks */
+.ss-leaf { position:absolute; bottom:2px; width:clamp(9px, 1.15vw, 15px); z-index:3; pointer-events:none; transform-origin:50% 100%; }
+.ss-leaf svg { display:block; width:100%; height:auto; filter:drop-shadow(0 1px 1px rgba(0,0,0,.55)); }
+
+/* on the desk: one place right of the leather mat, one left of it */
+.ss-desk { position:absolute; inset:0; pointer-events:none; --ss:clamp(46px, 7.2vw, 88px); }
+.ss-desk .ss-a, .ss-desk .ss-b { position:absolute; bottom:24%; width:var(--ss); display:flex; justify-content:center; align-items:flex-end; }
+.ss-desk .ss-a { left:calc(50% + min(160px, 23vw) - var(--ss) * .3); }
+.ss-desk .ss-b { left:calc(50% - min(160px, 23vw) - var(--ss) * .72); }
+.ss-desk .ss-p { flex:none; width:100%; }
+.ss-desk .ss-p svg { filter:drop-shadow(0 3px 3px rgba(0,0,0,.45)); }
+.ss-desk .ss-belen { width:122%; }
+.ss-desk .ss-azahar { width:66%; }
+.ss-desk .ss-fan { width:112%; }
+.ss-desk .ss-grapes { width:84%; }
+.ss-desk .ss-mona { width:100%; }
+.ss-desk .ss-mocadora { width:94%; }
+
+/* the Kings' night: shoes and a paper crown on the window sill */
+.ss-sill { position:absolute; left:calc(var(--wx0, 5%) + 9%); bottom:var(--wsill, 8%); width:46%; z-index:2; pointer-events:none;
+  display:flex; align-items:flex-end; gap:3%; }
+.ss-sill svg { display:block; width:100%; height:auto; overflow:visible; filter:drop-shadow(1px 2px 1.5px rgba(0,0,0,.5)); }
+.ss-shoe { width:22%; max-width:34px; }
+.ss-shoe.s1 { transform:scaleX(-1); }
+.ss-shoe.s2 { width:19%; max-width:30px; }
+.ss-crown { width:16%; max-width:26px; transform:rotate(-9deg) translateY(12%); }
+
+/* summer: warmer light in the room */
+.ss-warm { position:fixed; inset:0; z-index:14; pointer-events:none;
+  background:radial-gradient(ellipse 60% 50% at 18% 8%, rgba(255,190,110,.13), transparent 70%), rgba(255,168,80,.05); }
