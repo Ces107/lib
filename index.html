@@ -7,6 +7,8 @@
 <meta name="theme-color" content="#1b201d">
 <title>Lecturas</title>
 <script>try { if (localStorage.getItem("k")) document.documentElement.classList.add("hk"); } catch (e) {}</script>
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }</script>
+<link rel="modulepreload" href="vendor/three/three.module.min.js">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,600;1,400&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
@@ -291,6 +293,21 @@ body.open #mesa { display:block; }
 .bin.gulp { animation:gulp .5s ease-in-out; }
 @keyframes gulp { 25% { transform:rotate(-6deg); } 60% { transform:rotate(5deg); } }
 
+/* 3D study (scene3d.js): the DOM room stays underneath, invisible; its feature surfaces are mounted in 3D */
+#gl { position:fixed; inset:0; z-index:1; display:block; touch-action:none; cursor:grab; }
+#css3d { position:fixed !important; inset:0; z-index:2; pointer-events:none; }
+#css3d > div { pointer-events:none; }
+html.d3, html.d3 body { overflow:hidden; height:100%; }
+.d3 body::after { display:none; }
+.d3 #room { position:fixed; inset:0; visibility:hidden; pointer-events:none; overflow:hidden; }
+.d3 .m3d { left:0 !important; top:0 !important; right:auto !important; bottom:auto !important; pointer-events:auto; }
+.d3 #wall { margin:0; max-width:none; }
+.d3 #desk { position:absolute; height:150px; z-index:auto; }
+.d3 #desk .top, .d3 #desk .glow, .d3 #desk .lamp, .d3 .mat.stand { display:none; }
+.d3 .mat { opacity:0; pointer-events:none !important; outline:0; animation:none !important; }
+.d3 #mesa { background:none; box-shadow:none; aspect-ratio:auto; }
+.d3 body:not(.open) #mesa { display:none; }
+
 @media (max-width:599px) {
   #tag { left:12px; bottom:12px; }
   .lamp { right:3vw; }
@@ -390,6 +407,6 @@ body.open #mesa { display:block; }
 </div>
 
 <script src="vendor/page-flip.js?v=1"></script>
-<script type="module" src="app.js?v=20261217155444"></script>
+<script type="module" src="app.js?v=20261217161327"></script>
 </body>
 </html>

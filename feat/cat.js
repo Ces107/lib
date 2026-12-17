@@ -361,7 +361,10 @@ ${leg(36, false, "nb")}${leg(67, false, "nf")}
   const covers = (t) => {
     if (!sleeping() || !ON || !t || !t.closest) return false;
     const b = t.closest(".bk");
-    return !!b && b.dataset.c === ON && caseEl.contains(b);
+    if (!b || !caseEl.contains(b)) return false;
+    // any book his body lies over, not only the one he chose
+    const r = b.getBoundingClientRect(), k = cat.getBoundingClientRect();
+    return b.dataset.c === ON || (r.right > k.left + k.width * 0.1 && r.left < k.right - k.width * 0.1 && r.bottom > k.top + k.height * 0.4 && r.top < k.bottom);
   };
   // Reaching for the book he lies on wakes him: he moves off and the book can be taken.
   addEventListener("pointerdown", (e) => { if (covers(e.target)) wake(); }, true);
