@@ -5,8 +5,8 @@ Textures are WebP, at most 1024 px. Previews are in `previews/`.
 
 | file | size | real size | parts |
 |---|---|---|---|
-| gramophone.glb | 44 KB | 0.39 × 0.55 × 0.46 m | `Gramophone` > `Body` (static), `Platter` (spin it about local Y; its origin is the record centre), `Platter/Record` (the disc: show or hide it when the record is put on or taken off), `Tonearm` (origin at the horn joint; rotate about local Z by about +0.3 rad to lift the needle). The needle tip in Tonearm-local model units is about (-0.348, -0.15, 0.038); multiply by the root scale 0.579. Low-poly, flat colours. |
-| record.glb | 6 KB | Ø 0.19 m, 1 cm thick | `RecordDisc` > `Record`: the same disc as on the gramophone, centred and lying flat. Goes inside the front cover. |
+| gramophone.glb | 310 KB | about 0.46 m high (scaled at load) | CGTrader "Gramophone with disc", PBR wood/brass, one mesh (no separate platter/tonearm). Platter centre at 54.45 % / 55.96 % of its x/z box (ry=0), radius 11.9 % of its width: feat/gramophone.js puts record.glb there and spins it. `previews/gramophone-dock.webp` = transparent render used as the drop target while reading. |
+| record.glb | 64 KB | Ø 2.2 model units (scale it to the platter) | CGTrader disc with PBR grooves and red label, lying flat. |
 | computer.glb | 24 KB | 0.50 × 0.33 × 0.30 m | Beige 90s PC with monitor, keyboard, mouse and speakers. Mesh **`Screen`** has planar UVs (0..1, v up): `screen.material = new MeshBasicMaterial({map: new CanvasTexture(canvas)})`, keeping the default `flipY = true`. The canvas should be about 4:3. |
 | candle.glb | 600 KB | Ø 0.10 × 0.37 m | Brass candlestick with a white taper (PBR, Poly Haven). Mesh `Vert005` = holder + wax; `Vert005_1` = flame card (give it an additive/transparent material; put the PointLight there, at about y=0.35). Burn-down: a local clipping plane on the wax material (`material.clippingPlanes`, y from 0.36 down to 0.20), and move the flame and the light down with it. |
 

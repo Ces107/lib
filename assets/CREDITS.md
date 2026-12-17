@@ -22,7 +22,7 @@ Only the colour/albedo map was used; each file was resized, recoloured or filter
 - 3d/tex/leather_* (nor, rough): https://ambientcg.com/view?id=Leather037, CC0
 - 3d/tex/plaster_* (col, nor, rough): https://ambientcg.com/view?id=Plaster001, CC0
 - ../vendor/three/ (three.js r170 + GLTFLoader, CSS3DRenderer, RoomEnvironment, meshopt decoder): https://threejs.org, MIT
-- 3d/gramophone.glb, 3d/record.glb ("Gramophone" by Don Carson, split into Body/Platter/Record/Tonearm): https://poly.pizza/m/9MZ0sCt1REv, CC-BY 3.0
+- 3d/gramophone.glb, 3d/record.glb, 3d/previews/gramophone-dock.webp ("Gramophone with disc", PBR, converted FBX→GLB, textures packed to 1024 WebP): https://www.cgtrader.com/free-3d-models/interior/other/gramophone-with-disc, CGTrader Royalty Free licence (free download)
 - 3d/computer.glb ("Computer 90s" by Charlie, screen given UVs): https://poly.pizza/m/Bw55oYsbp8, CC-BY 3.0
 - 3d/candle.glb (Brass Candleholders, holder 01): https://polyhaven.com/a/brass_candleholders, CC0
 - window/*.jpg: crops of Poly Haven HDRI tonemapped photos (https://polyhaven.com/a/<id>), CC0: horn-koppe_spring, sunset_meadow_path, kloppenheim_02, evening_meadow, meadow, kloppenheim_07, autumn_hill_view, autumn_forest_04, dark_autumn_forest (night-graded), autumn_road, snowy_hillside, stierberg_sunrise, night_bridge, snowy_forest_path_01
