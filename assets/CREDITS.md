@@ -31,7 +31,7 @@ Only the colour/albedo map was used; each file was resized, recoloured or filter
 - fonts/*.woff2: IM Fell English (Igino Marini), Cormorant Garamond, Libre Caslon Text/Display; Google Fonts via Fontsource, SIL OFL 1.1
 - 3d/models/chess_set.glb: https://polyhaven.com/a/chess_set, CC0
 - 3d/models/gallinera_table.glb: https://polyhaven.com/a/gallinera_table, CC0
-- 3d/models/xmas_tree.glb: "Christmas Tree" by Vice Cooper, https://poly.pizza/m/bmiq-VrAaCF, CC-BY 3.0
+- 3d/models/xmas_tree.glb: "Christmas Tree" by aetran3d, https://www.cgtrader.com/free-3d-models/plant/other/christmas-tree-fb15c28c-0550-4660-b737-66a2360a2769, CGTrader Royalty Free (no AI)
 - 3d/models/typewriter.glb ("1940s Typewriter", PBR, FBX→GLB, textures 1024 WebP): https://www.cgtrader.com/free-3d-models/household/other/1940s-typewriter, CGTrader Royalty Free licence (free download)
 - 3d/models/pigeon.glb ("Pigeon" low poly, FBX→GLB): CGTrader free download (Pigeon_Bird_Files), CGTrader Royalty Free licence
 - 3d/models/hourglass.glb ("Hour Glass" by Poly by Google, glass/sand restyled in code): https://poly.pizza/m/0nA658LJlU7, CC-BY 3.0

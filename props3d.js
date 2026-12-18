@@ -164,7 +164,7 @@ export default function props(api, t) {
       const y0 = b.min.y + (b.max.y - b.min.y) * 0.22, y1 = b.max.y - 0.16, R = Math.min(b.max.x - b.min.x, b.max.z - b.min.z) * 0.46;
       const n = 46;
       for (let i = 0; i < n; i++) {
-        const k = i / n, y = y0 + (y1 - y0) * k, r = R * (1 - k) * 0.95 + 0.03, a = i * 2.4;
+        const k = i / n, y = y0 + (y1 - y0) * k, r = R * (1 - k) * 0.8 + 0.02, a = i * 2.4;
         const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: cols[i % cols.length], toneMapped: false }));
         m.position.set(c.x + Math.cos(a) * r, y, c.z + Math.sin(a) * r); scene.add(m); bulbs.push(m);
       }
