@@ -470,6 +470,7 @@ function build(startIdx) {
   block.style.setProperty("--paper", paperOf(x).css);
   box.append(block);
   PAGES = makePages(x);
+  applyShapes(x.c);
   PAGES.forEach((el) => { if (el.dataset.pdf) emit("page", { el, n: Number(el.dataset.pdf), x }); });
   marbleFor(block);
   const book = new Flip.Book(block, {
@@ -656,8 +657,10 @@ function maskOf(el) {
   const g = c.getContext("2d"), W = c.width, H = c.height;
   const path = (poly) => { g.beginPath(); poly.forEach(([x, y], i) => (i ? g.lineTo(x * W, y * H) : g.moveTo(x * W, y * H))); g.closePath(); };
   if (el._shape) {
+    // the overlay draws a page with its spine on the left: a left-hand page shown alone (portrait) is mirrored
+    const mir = !G.land && Number(el.dataset.pdf) % 2 === 0;
     g.fillStyle = "#fff"; g.fillRect(0, 0, W, H); g.fillStyle = "#000";
-    for (const poly of el._shape) { path(poly); g.fill(); }
+    for (const poly of el._shape) { path(mir ? poly.map(([x, y]) => [1 - x, y]) : poly); g.fill(); }
   } else { g.fillStyle = "#000"; g.fillRect(0, 0, W, H); g.fillStyle = "#fff"; path(stubPoly()); g.fill(); }
   return (el._mask = c);
 }
@@ -846,11 +849,81 @@ function saveTorn() {
 const otherSide = (n) => (n % 2 ? n + 1 : n - 1);
 const pagesOf = (c) => (BY[c] && BY[c].p ? BY[c].p[0] : 0);
 const sideOk = (c, n) => n >= 1 && (!pagesOf(c) || n <= pagesOf(c));
+// Torn pieces have shapes: {poly} in sheet coordinates (x from the spine 0..1, y 0..1 down), the same for both faces
+// of the sheet. Items without poly are whole sheets torn before tears had shapes (they leave the old fixed stub).
+const sheetOf = (n) => (n % 2 ? n : n - 1);
+function areaOf(p) { let a = 0; for (let i = 0, j = p.length - 1; i < p.length; j = i++) a += (p[j][0] + p[i][0]) * (p[j][1] - p[i][1]); return Math.abs(a) / 2; }
+const LEFTMIN = 0.15;   // less paper than this left in the book: the sheet counts as torn out
+function shapesOf(c) {
+  const m = new Map();
+  for (const t of TORN) if ((t.k || "page") === "page" && t.c === c && Array.isArray(t.poly)) {
+    const k = sheetOf(t.p); if (!m.has(k)) m.set(k, []); m.get(k).push(t.poly);
+  }
+  return m;
+}
+const leftOf = (polys) => 1 - polys.reduce((a, p) => a + areaOf(p), 0);
 const tornPages = (c) => {
   const s = new Set();
-  for (const t of TORN) if ((t.k || "page") === "page" && t.c === c) { s.add(t.p); if (sideOk(c, otherSide(t.p))) s.add(otherSide(t.p)); }
+  for (const t of TORN) if ((t.k || "page") === "page" && t.c === c && !Array.isArray(t.poly)) { s.add(t.p); if (sideOk(c, otherSide(t.p))) s.add(otherSide(t.p)); }
+  for (const [k, ps] of shapesOf(c)) if (leftOf(ps) < LEFTMIN) { s.add(k); if (sideOk(c, k + 1)) s.add(k + 1); }
   return s;
 };
+// what is left of a page: an even-odd polygon in the page's own coordinates (odd pages have the spine on the left)
+function keepCss(polys, odd) {
+  const X = (x) => ((odd ? x : 1 - x) * 100).toFixed(2) + "%", Y = (y) => (y * 100).toFixed(2) + "%";
+  const pts = ["0% 0%", "100% 0%", "100% 100%", "0% 100%", "0% 0%"];
+  for (const p of polys) { for (const [x, y] of p) pts.push(X(x) + " " + Y(y)); pts.push(X(p[0][0]) + " " + Y(p[0][1]), "0% 0%"); }
+  return `polygon(evenodd, ${pts.join(",")})`;
+}
+// give the pages of a book (or one sheet) their shapes, torn edges and cracks
+function applyShapes(c, only) {
+  const shapes = shapesOf(c), torn = tornPages(c);
+  for (const el of PAGES) {
+    if (!el.dataset.pdf) continue;
+    const n = Number(el.dataset.pdf), k = sheetOf(n);
+    if (only != null && k !== only) continue;
+    const polys = shapes.get(k) || null;
+    el._shape = polys; el._mask = null;
+    el.classList.toggle("torn", torn.has(n));
+    el.classList.toggle("shaped", !!polys);
+    el.style.clipPath = polys && !torn.has(n) ? keepCss(polys, n % 2 === 1) : "";
+    if (polys) el.style.setProperty("--keep", keepCss(polys, n % 2 === 1)); else el.style.removeProperty("--keep");
+    crackCanvas(el);
+  }
+}
+// the torn edges and the cracks of a page, drawn over it: the paper's lighter core shows along a tear, fibres stick out
+function crackCanvas(el) {
+  let cv = el.querySelector(":scope > canvas.tear-edge");
+  const n = Number(el.dataset.pdf), k = sheetOf(n), odd = n % 2 === 1, x = READING;
+  const cracks = (x && CRACKS[x.c + "|" + k]) || [], polys = el._shape || [];
+  if (!cracks.length && !polys.length) { if (cv) cv.remove(); return; }
+  if (!cv) { cv = document.createElement("canvas"); cv.className = "tear-edge"; el.append(cv); }
+  const dpr = Math.min(1.5, window.devicePixelRatio || 1), W = Math.round(G.pw * dpr), H = Math.round(G.ph * dpr);
+  cv.width = W; cv.height = H;
+  const g = cv.getContext("2d"), r = rnd(hash(String(n) + "|" + (x ? x.c : ""))), P = ([px, py]) => [(odd ? px : 1 - px) * W, py * H];
+  const fibres = (pts, closed, core) => {
+    const L = closed ? pts.length : pts.length - 1;
+    for (let i = 0; i < L; i++) {
+      const [ax, ay] = P(pts[i]), [bx, by] = P(pts[(i + 1) % pts.length]);
+      const onEdge = (q) => q[0] < 1 || q[0] > W - 1 || q[1] < 1 || q[1] > H - 1;
+      if (closed && onEdge([ax, ay]) && onEdge([bx, by])) continue;   // the page's own edge
+      const len = Math.hypot(bx - ax, by - ay), nx = -(by - ay) / (len || 1), ny = (bx - ax) / (len || 1);
+      g.strokeStyle = core; g.lineWidth = 2.4 * dpr; g.lineCap = "round";
+      g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
+      g.strokeStyle = "rgba(255,253,246,.55)"; g.lineWidth = 0.7 * dpr;
+      for (let s = 0; s < len; s += 2.2 * dpr) {
+        const f = s / len, px = ax + (bx - ax) * f, py = ay + (by - ay) * f, h = (0.6 + r() * 2.6) * dpr, sg = r() < 0.5 ? -1 : 1, tw = (r() - 0.5) * 1.6;
+        g.beginPath(); g.moveTo(px, py); g.lineTo(px + (nx * sg + tw * ny) * h, py + (ny * sg - tw * nx) * h); g.stroke();
+      }
+    }
+  };
+  for (const p of polys) fibres(p, true, "rgba(255,252,242,.92)");
+  for (const k2 of cracks) {
+    fibres(k2, false, "rgba(255,252,242,.8)");
+    g.strokeStyle = "rgba(70,52,30,.55)"; g.lineWidth = 0.9 * dpr; g.beginPath();
+    k2.forEach((q, i) => { const [px, py] = P(q); if (i) g.lineTo(px, py); else g.moveTo(px, py); }); g.stroke();
+  }
+}
 // the face of a loose sheet that is up on the table, and its torn edge (front pages tear on the left)
 const faceOf = (t) => (t.fl && sideOk(t.c, otherSide(t.p)) ? otherSide(t.p) : t.p);
 const thumbOf = (t) => (faceOf(t) === t.p ? t.th : t.tb);
@@ -912,6 +985,7 @@ function tone(f0, f1, dur, vol, type = "sine", vib = 0, at = 0) {
 }
 const SFX = {
   rip() { burst({ dur: 0.38, f: 2600, q: 0.6, vol: 0.32, crackle: true }); burst({ dur: 0.2, type: "highpass", f: 5000, vol: 0.12, crackle: true, at: 0.05 }); },
+  snap() { burst({ dur: 0.12, f: 3000, q: 0.7, vol: 0.3, crackle: true }); burst({ dur: 0.09, type: "lowpass", f: 700, vol: 0.12, at: 0.01 }); },
   rustle() { burst({ dur: 0.12, f: 3200, q: 0.7, vol: 0.08 }); },
   clack() { burst({ dur: 0.05, type: "highpass", f: 3000, vol: 0.4 }); tone(150, 90, 0.09, 0.3, "triangle"); },
   crumple() { burst({ dur: 0.45, f: 1600, q: 0.9, vol: 0.22, crackle: true }); },
@@ -943,13 +1017,18 @@ function snapshot(src, w, h) {
   return c;
 }
 
-// tearing: a quick vertical pull on a page of the open book
+// ---------- tearing: pull a page and it gives way where the paper is under most tension (tear.js) ----------
+// A pull that is more up/down than sideways lifts the page into the engine's overlay. The finger holds the paper
+// under it, the binding holds the spine: the crack starts where the tension peaks and follows it, only while the
+// finger keeps pulling. Let go before it is through and the page settles back with the crack in it; pull it
+// through and whatever is under the finger comes off and flies to the side table with its real outline.
 let T = null, HOLD = null;
 box.addEventListener("pointerdown", (e) => {
   T = null;
-  if (!pf || !doc || !READING || BUSY || HOLD) return;
+  if (!pf || !doc || !READING || BUSY || HOLD || READING.virtual || !Tear) return;
+  if (e.pointerType === "mouse" && e.button !== 0) return;
   const idx = pageUnder(e.clientX); if (idx === null) return;
-  T = { id: e.pointerId, sx: e.clientX, sy: e.clientY, t: performance.now(), idx, done: false };
+  T = { id: e.pointerId, sx: e.clientX, sy: e.clientY, idx, live: null, done: false };
 }, true);
 function pageUnder(cx) {
   const rb = box.getBoundingClientRect(), cur = pf.getCurrentPageIndex();
@@ -959,18 +1038,19 @@ function pageUnder(cx) {
 }
 addEventListener("pointermove", (e) => {
   if (!T || T.done || e.pointerId !== T.id) return;
-  const dx = e.clientX - T.sx, dy = e.clientY - T.sy, dt = performance.now() - T.t;
-  if (dt > 650) { T = null; return; }
-  if (Math.abs(dy) > 64 && Math.abs(dy) > 1.6 * Math.abs(dx) && Math.abs(dy) / Math.max(dt, 1) > 0.45) {
-    T.done = true; tear(T.idx, Math.sign(dy));
-  }
+  if (T.live) { T.live.cx = e.clientX; T.live.cy = e.clientY; tearFrame(); return; }
+  const dx = e.clientX - T.sx, dy = e.clientY - T.sy;
+  if (Math.hypot(dx, dy) < 9) return;
+  // a turn already under way, or a drag within 35 degrees of sideways (the engine turns the page with it): not a tear
+  if ((FSTATE !== "read" && FSTATE !== "fold_corner") || Math.abs(dx) > 1.43 * Math.abs(dy)) { T = null; return; }
+  if (!tearStart(e)) T = null;
 });
-addEventListener("pointerup", (e) => { if (T && e.pointerId === T.id) T = null; });
-addEventListener("pointercancel", (e) => { if (T && e.pointerId === T.id) T = null; });
+addEventListener("pointerup", (e) => { if (T && e.pointerId === T.id) tearUp(); });
+addEventListener("pointercancel", (e) => { if (T && e.pointerId === T.id) tearUp(); });
 // The page engine (flip.js) listens to mouse/touch events. While a page is being torn, or a tool (pencil, scissors...) is in
 // the hand, those events are stopped in the capture phase so pages do not turn. Pointer events still flow.
 let TORE = false;
-const swallow = (e) => { if ((T && T.done) || TORE || (HOLD && READING)) e.stopImmediatePropagation(); };
+const swallow = (e) => { if (TORE || (HOLD && READING)) e.stopImmediatePropagation(); };
 const endSwallow = (e) => {
   if (HOLD && READING) { e.stopImmediatePropagation(); return; }
   if (!TORE) return;
@@ -982,7 +1062,7 @@ addEventListener("mouseup", endSwallow, true);
 addEventListener("touchend", endSwallow, true);
 function hold(name) {
   HOLD = name || "tool";
-  T = null;
+  tearCancel(); T = null;
   try { if (pf) pf.getFlipController().stopMove(); } catch (e) { /* nothing folding */ }
   document.documentElement.classList.add("holding");
 }
@@ -991,34 +1071,152 @@ function release(name) {
   HOLD = null; document.documentElement.classList.remove("holding");
 }
 
-const newId = (p = "") => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-function tear(idx, dir) {
-  const x = READING, page = PAGES[idx]; if (!x || !page || !pf || x.virtual) return;
-  const cur = pf.getCurrentPageIndex();
+// the sheet as the tear sees it: view coordinates (x from the spine as the page is shown) <-> sheet coordinates
+// (x from the spine of the real sheet). They differ only for a left-hand page shown alone (portrait).
+const mirX = (polys, mir) => (mir ? polys.map((p) => p.map(([x, y]) => [1 - x, y])) : polys);
+function tearStart(e) {
+  const idx = T.idx, page = PAGES[idx], n = Number(page.dataset.pdf), sheet = sheetOf(n);
+  const block = box.querySelector(".fb"); if (!block) return false;
+  const sh = pf.sheet(idx); if (!sh) return false;
+  const mir = !G.land && n % 2 === 0, W = sh.W, H = sh.H, A = H / W;
+  const br = block.getBoundingClientRect(), spine = sh.toBook(0, 0)[0];
+  const at = (cx, cy) => [((cx - br.left - spine) * sh.side) / W, (cy - br.top) / W];
+  const key = READING.c + "|" + sheet;
+  const removed = mirX(shapesOf(READING.c).get(sheet) || [], mir);
+  const cracks = mirX((CRACKS[key] || []).map((k) => k.map((q) => q.slice())), mir);
+  const P = new Tear.Paper(A, removed, cracks, hash(key));
+  const g0 = at(T.sx, T.sy);
+  if (!P.paper(g0[0], g0[1])) { sh.end(); return false; }
+  P.hold(g0);
+  const view = new Tear.TearView(sh, P, W, H);
+  T.live = { sh, P, view, page, n, sheet, mir, key, at, W, H, A, br, spine, g0, cx: e.clientX, cy: e.clientY,
+    d: [0, 0], C0: null, vis: 0.04, len: 0, t: performance.now(), raf: 0, rnd: rnd(hash(key) ^ Date.now()), buzzT: 0 };
   TORE = true;
-  try { pf.getFlipController().stopMove(); } catch (e) { /* nothing folding */ }
-  const rb = box.getBoundingClientRect();
-  const isLeft = G.land && idx === cur;
-  const rect = { left: isLeft || !G.land ? rb.left : rb.left + G.pw, top: rb.top, w: G.pw, h: G.ph };
-  const side = isLeft ? "r" : "l";   // the torn edge is the one at the spine
-  const src = page.querySelector("canvas");
-  const k = Math.min(1.5, window.devicePixelRatio || 1);
-  const big = snapshot(src, Math.round(rect.w * k), Math.round(rect.h * k));
-  const id = newId(), n = Number(page.dataset.pdf), o = otherSide(n);
+  try { pf.getFlipController().stopMove(); } catch (err) { /* nothing folding */ }
+  ac(); buzz(6);
+  tearFrame(true);
+  return true;
+}
+function tearFrame(now) {
+  const L = T && T.live; if (!L) return;
+  if (!now) { if (!L.raf) L.raf = requestAnimationFrame(() => { L.raf = 0; tearFrame(true); }); return; }
+  const P = L.P, g = L.at(L.cx, L.cy), d = [g[0] - L.g0[0], g[1] - L.g0[1]];
+  // only pulling tears: the stretch it adds, and a part of a sideways swing (that is how a tear is steered)
+  const m0 = Math.hypot(L.d[0], L.d[1]), m1 = Math.hypot(d[0], d[1]);
+  const perp = m0 > 1e-6 ? Math.abs((d[0] - L.d[0]) * -L.d[1] + (d[1] - L.d[1]) * L.d[0]) / m0 : 0;
+  const travel = Math.max(0, m1 - m0) + 0.5 * perp;
+  L.d = d;
+  P.relax(d, L.C0 == null ? 90 : 26);
+  let res = P.loose() ? "loose" : P.grow(travel, L.rnd);
+  const C = P.conduct();
+  if (C != null && L.C0 == null && C > 0) L.C0 = C;
+  const free = L.C0 ? clamp(1 - C / L.C0, 0, 1) : 0;
+  L.vis = 0.04 + 0.96 * free * free;
+  const t = performance.now(), dt = Math.max(8, t - L.t) / 1000, dl = P.len - L.len;
+  L.t = t; L.len = P.len;
+  tearSound(dl / dt);
+  if (dl > 0 && t - L.buzzT > 70) { buzz(3 + Math.round(dl * 200)); L.buzzT = t; }
+  if (res === "loose") { tearOff(); return; }
+  L.view.draw(L.vis, 0.45);
+}
+// let go before the piece is free: the paper settles back, the crack stays
+function tearUp() {
+  const L = T && T.live; T = null;
+  if (!L || L.gone) return;
+  tearSound(0);
+  if (L.raf) cancelAnimationFrame(L.raf);
+  saveCracks(L);
+  const v0 = L.vis, t0 = performance.now(), d0 = L.d.slice();
+  const step = () => {
+    const f = clamp((performance.now() - t0) / 240, 0, 1), k = 1 - (1 - f) * (1 - f);
+    L.P.relax([d0[0] * (1 - k), d0[1] * (1 - k)], 8);
+    L.view.draw(v0 * (1 - k), 0.45 * (1 - k));
+    if (f < 1) requestAnimationFrame(step);
+    else { L.sh.end(); crackCanvas(L.page); const o = PAGES.find((q) => q.dataset.pdf === String(otherSide(L.n))); if (o) crackCanvas(o); if (pf) pf.refresh(); }
+  };
+  step();
+}
+function tearCancel() {
+  const L = T && T.live; if (!L || L.gone) return;
+  L.gone = true; tearSound(0); if (L.raf) cancelAnimationFrame(L.raf);
+  saveCracks(L); try { L.sh.end(); } catch (e) { /* closed */ }
+}
+const CRACKS = (() => { const v = keep("cracks", {}); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; })();
+function saveCracks(L) {
+  const ks = mirX(L.P.cracks.filter((k) => k.length > 2).map((k) => k.map(([x, y]) => [+x.toFixed(4), +(y / L.A).toFixed(4)])), L.mir);
+  if (ks.length) CRACKS[L.key] = ks; else delete CRACKS[L.key];
+  try { localStorage.setItem("cracks", JSON.stringify(CRACKS)); } catch (e) { console.warn(e); }
+}
+// the rip: torn fibres crackle louder and higher the faster the crack runs
+const RS = { src: null, f: null, g: null };
+function tearSound(rate) {
+  const a = AC; if (!a || a.state !== "running") return;
+  const now = a.currentTime;
+  if (rate > 0.02 && !RS.src) {
+    const len = a.sampleRate, buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (Math.random() < 0.08 ? 1 : 0.35);
+    RS.src = a.createBufferSource(); RS.src.buffer = buf; RS.src.loop = true;
+    RS.f = a.createBiquadFilter(); RS.f.type = "bandpass"; RS.f.Q.value = 0.7;
+    RS.g = a.createGain(); RS.g.gain.value = 0;
+    RS.src.connect(RS.f); RS.f.connect(RS.g); RS.g.connect(a.destination); RS.src.start();
+  }
+  if (!RS.src) return;
+  if (rate <= 0.02) {
+    RS.g.gain.setTargetAtTime(0, now, 0.03);
+    const s = RS.src; RS.src = null;
+    setTimeout(() => { try { s.stop(); s.disconnect(); } catch (e) { /* stopped */ } }, 250);
+    return;
+  }
+  const k = clamp(rate / 1.6, 0, 1);
+  RS.f.frequency.setTargetAtTime(1500 + 2600 * k, now, 0.03);
+  RS.g.gain.setTargetAtTime((0.06 + 0.26 * k) * (0.55 + Math.random() * 0.45), now, 0.015);
+}
+const newId = (p = "") => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+// the piece is free: it jumps with the pull and flies to the table; the page keeps the matching torn edge
+function tearOff() {
+  const L = T.live; L.gone = true; T.done = true;
+  if (L.raf) cancelAnimationFrame(L.raf);
+  tearSound(0);
+  const x = READING, polyV = L.P.piece();
+  saveCracks(L);
+  if (!polyV || polyV.length < 3) { console.warn("tear: no outline for the piece"); L.sh.end(); return; }
+  const poly = mirX([polyV], L.mir)[0].map(([px, py]) => [+px.toFixed(4), +py.toFixed(4)]);
+  const n = L.n, o = otherSide(n), page = L.page;
   const back = o >= 1 && o <= N ? PAGES.find((q) => q.dataset.pdf === String(o)) : null;
-  const bsrc = back && back._done && !back.classList.contains("torn") ? back.querySelector("canvas") : null;
-  const thumb = (c) => (c && c.width ? snapshot(c, 240, Math.round(240 * rect.h / rect.w)).toDataURL("image/jpeg", 0.72) : null);
-  addItem({ id, k: "page", c: x.c, p: n, side: tornEdge(n), th: thumb(src), tb: thumb(bsrc) });
-  page.classList.add("torn");
-  if (back) back.classList.add("torn");
+  // the face as it is on screen, cut out along the outline (in the page's own coordinates)
+  const side = L.sh.side, own = (u) => (side > 0 ? u : 1 - u);
+  const src = page.querySelector(":scope > canvas");
+  const xs = polyV.map((q) => own(q[0])), ys = polyV.map((q) => q[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const W = L.W, H = L.H, k = Math.min(1.5, window.devicePixelRatio || 1);
+  const cw = Math.max(2, Math.round((x1 - x0) * W * k)), ch = Math.max(2, Math.round((y1 - y0) * H * k));
+  const cv = document.createElement("canvas"); cv.width = cw; cv.height = ch;
+  const cg = cv.getContext("2d");
+  cg.beginPath(); polyV.forEach(([u, v], i) => { const px = (own(u) - x0) * W * k, py = (v - y0) * H * k; if (i) cg.lineTo(px, py); else cg.moveTo(px, py); }); cg.closePath(); cg.clip();
+  cg.fillStyle = paperOf(x).css || "#efe5cf"; cg.fillRect(0, 0, cw, ch);
+  if (src && src.width) cg.drawImage(src, -x0 * W * k, -y0 * H * k, W * k, H * k);
+  const thumb = (c) => (c && c.width ? snapshot(c, 240, Math.round(240 * H / W)).toDataURL("image/jpeg", 0.72) : null);
+  const bsrc = back && back._done && !back.classList.contains("torn") ? back.querySelector(":scope > canvas") : null;
+  const id = newId();
+  addItem({ id, k: "page", c: x.c, p: n, side: tornEdge(n), th: thumb(src), tb: thumb(bsrc), poly });
+  // where the piece is now (lifted by the pull), in viewport px
+  const pr = { left: L.br.left + (side > 0 ? L.spine : L.spine - W) + x0 * W, top: L.br.top + y0 * H, w: (x1 - x0) * W, h: (y1 - y0) * H };
+  const dx = L.d[0] * L.vis * W * side, dy = L.d[1] * L.vis * W;
+  applyShapes(x.c, L.sheet);
+  L.sh.end();
   if (pf) pf.refresh();
-  SFX.rip(); buzz([8, 30, 14]);
-  emit("tear", { x, n: Number(page.dataset.pdf), el: page });
+  SFX.snap(); buzz([10, 24, 16]);
+  emit("tear", { x, n, el: page, poly });
   const fly = document.createElement("div");
   fly.className = "tornfly";
-  Object.assign(fly.style, { left: rect.left + "px", top: rect.top + "px", width: rect.w + "px", height: rect.h + "px", clipPath: ragged(side, hash(id), 4) });
-  fly.append(big);
-  flyToTable(fly, rect, [{ transform: `translate(${side === "l" ? 16 : -16}px, ${dir * 28}px) rotate(${dir * (side === "l" ? 3 : -3)}deg)`, offset: 0.2 }]);
+  Object.assign(fly.style, { left: pr.left + "px", top: pr.top + "px", width: pr.w + "px", height: pr.h + "px" });
+  cv.style.cssText = "width:100%;height:100%;display:block";
+  fly.append(cv);
+  const ang = Math.atan2(L.d[1], L.d[0] * side) * 180 / Math.PI, jr = clamp(L.d[0] * side * 30, -9, 9);
+  flyToTable(fly, pr, [
+    { transform: `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`, offset: 0.001 },
+    { transform: `translate(${(dx * 1.6 + Math.cos(ang * Math.PI / 180) * 22).toFixed(1)}px, ${(dy * 1.6 + Math.sin(ang * Math.PI / 180) * 22).toFixed(1)}px) rotate(${jr.toFixed(1)}deg)`, offset: 0.18 },
+  ]);
 }
 
 // Send a node (already sized and placed at rect, position:absolute/fixed in viewport px) to the side table
@@ -1047,12 +1245,19 @@ function flyToTable(node, rect, mid = []) {
 // k "page" = a page torn from a book {c, p, side, th}. Other kinds come from feat/*.js through api.kinds.
 const KINDS = {
   page: {
-    aspect: (t) => { const x = BY[t.c]; return x && x.p ? x.p[1] / x.p[2] : 0.707; },
-    html: (t) => `<div class="paper" data-id="${t.id}" style="aspect-ratio:${KINDS.page.aspect(t).toFixed(3)};clip-path:${ragged(tornEdge(faceOf(t)), hash(t.id), 5)};` +
-      `${thumbOf(t) ? `background-image:url(${thumbOf(t)})` : ""}"></div>`,
+    aspect: (t) => { const x = BY[t.c], a = x && x.p ? x.p[1] / x.p[2] : 0.707, b = pieceBox(t); return b ? (a * b.w) / b.h : a; },
+    html: (t) => {
+      const b = pieceBox(t), th = thumbOf(t), bg = th ? `background-image:url(${th});` : "";
+      if (!b) return `<div class="paper" data-id="${t.id}" style="aspect-ratio:${KINDS.page.aspect(t).toFixed(3)};clip-path:${ragged(tornEdge(faceOf(t)), hash(t.id), 5)};${bg}"></div>`;
+      // a piece: the face cropped to the piece's box and cut along its outline, at its real size
+      const pos = (lo, w) => (w < 0.999 ? (lo / (1 - w)) * 100 : 0).toFixed(2) + "%";
+      const pts = b.pts.map(([x, y]) => `${(((x - b.x) / b.w) * 100).toFixed(2)}% ${(((y - b.y) / b.h) * 100).toFixed(2)}%`).join(",");
+      return `<div class="paper piece" data-id="${t.id}" style="width:${(Math.max(0.12, b.w) * 100).toFixed(1)}%;margin:0 auto;aspect-ratio:${KINDS.page.aspect(t).toFixed(3)};` +
+        `clip-path:polygon(${pts});${bg}background-size:${(100 / b.w).toFixed(2)}% ${(100 / b.h).toFixed(2)}%;background-position:${pos(b.x, b.w)} ${pos(b.y, b.h)}"></div>`;
+    },
     label: (t) => {
-      const x = BY[t.c], o = otherSide(t.p);
-      return x ? `${x.a}, «${x.o}», p. ${sideOk(t.c, o) ? `${Math.min(t.p, o)}-${Math.max(t.p, o)}` : t.p}` : "";
+      const x = BY[t.c], o = otherSide(t.p), part = Array.isArray(t.poly) && areaOf(t.poly) < 0.8 ? " (trozo)" : "";
+      return x ? `${x.a}, «${x.o}», p. ${sideOk(t.c, o) ? `${Math.min(t.p, o)}-${Math.max(t.p, o)}` : t.p}${part}` : "";
     },
     // a double tap turns the sheet over
     tap: (t) => {
@@ -1066,6 +1271,14 @@ const KINDS = {
     },
   },
 };
+// a torn piece's outline in the coordinates of the face that is up, and its box
+function pieceBox(t) {
+  if (!Array.isArray(t.poly) || t.poly.length < 3) return null;
+  const odd = faceOf(t) % 2 === 1, pts = t.poly.map(([x, y]) => [odd ? x : 1 - x, y]);
+  const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
+  const x = Math.min(...xs), y = Math.min(...ys);
+  return { pts, x, y, w: Math.max(0.02, Math.max(...xs) - x), h: Math.max(0.02, Math.max(...ys) - y) };
+}
 const TAPT = new Map();
 const kindOf = (t) => KINDS[(t && t.k) || "page"] || null;
 const AWAY = new Set();
@@ -1345,8 +1558,24 @@ async function makePdf(ids, o) {
     for (const n of sides) {
     if (n !== t.p && d && n > d.getPageCount()) continue;
     let ok = false;
-    if (d && n <= d.getPageCount()) {
+    if (d && n <= d.getPageCount() && !Array.isArray(t.poly)) {
       try { const [pg] = await out.copyPages(d, [n - 1]); out.addPage(pg); ok = true; } catch (e) { console.warn(e); }
+    }
+    if (!ok && Array.isArray(t.poly)) {
+      // a piece: the page drawn as a picture, cut along the piece's outline (the rest of the page left blank)
+      let page;
+      try { page = await (await pjsDoc(t.c)).getPage(n); } catch (e) { if (n !== t.p) continue; throw e; }
+      const v1 = page.getViewport({ scale: 1 }), vp = page.getViewport({ scale: 2 });
+      const c = document.createElement("canvas"); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
+      await page.render({ canvas: c, viewport: vp }).promise;
+      const cut = document.createElement("canvas"); cut.width = c.width; cut.height = c.height;
+      const g = cut.getContext("2d"), odd = n % 2 === 1;
+      g.beginPath(); t.poly.forEach(([x, y], i) => { const px = (odd ? x : 1 - x) * c.width, py = y * c.height; if (i) g.lineTo(px, py); else g.moveTo(px, py); });
+      g.closePath(); g.clip(); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(c, 0, 0);
+      const png = await new Promise((res) => cut.toBlob(res, "image/png"));
+      const img = await out.embedPng(new Uint8Array(await png.arrayBuffer()));
+      out.addPage([v1.width, v1.height]).drawImage(img, { x: 0, y: 0, width: v1.width, height: v1.height });
+      ok = true;
     }
     if (!ok) {
       let page;
@@ -1539,7 +1768,7 @@ const api = {
   $, esc, hash, rnd, clamp, keep, mb, small, dims, spineEl, marks, layout, short,
   openBook: (x, opt = {}) => openBook(x, null, opt), closeReq, store,
   fetchPdf, pdfLib, pdfOpts, srcBytes, pjsDoc, pdfLibMod, freeDoc, paperOf, paperize, snapshot, ragged,
-  pageUnder, curIdx: () => (pf ? pf.getCurrentPageIndex() : 0), flipTo: (i) => pf && pf.flip(i), turn: (d) => pf && (d > 0 ? pf.flipNext() : pf.flipPrev()),
+  pageUnder, tornPages, curIdx: () => (pf ? pf.getCurrentPageIndex() : 0), flipTo: (i) => pf && pf.flip(i), turn: (d) => pf && (d > 0 ? pf.flipNext() : pf.flipPrev()),
   hold, release,
   tray: { add(el, order = 0) { el.classList.add("tool"); el.style.order = order; tray.append(el); sizeTray(); return el; } },
   slot: (name) => document.querySelector(`[data-slot="${name}"]`),
@@ -1560,9 +1789,10 @@ const api = {
 window.LECTURAS = api;
 
 const VER = new URL(import.meta.url).search;
-// the page-turning engine (and the tearing) load beside the reader
-let Flip = null;
+// the page-turning engine and the tearing (flip.js, tear.js) load beside the reader
+let Flip = null, Tear = null;
 const FLIPP = import(`./flip.js${VER}`).then((m) => { Flip = m; });
+import(`./tear.js${VER}`).then((m) => { Tear = m; }, (e) => console.warn("tear", e && e.message));
 const FEATS = ["mail", "window", "seasons", "cat", "wear", "pen", "notes", "lens", "cut", "type", "timer", "board", "drawer", "chess", "books", "gramophone", "flame", "things3d", "desk3d"];
 const NOCSS = new Set(["lens", "things3d", "flame", "desk3d"]);   // features without a stylesheet
 function loadFeatures() {

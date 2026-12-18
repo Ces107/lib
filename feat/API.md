@@ -54,13 +54,16 @@ Events: `api.on(name, fn(detail))`
 - `layout` the shelves were rebuilt (re-decorate spines: `#case .bk[data-c]`)
 - `open {x}` a book opened; `built {x}` pages (re)built; `page {el, n, x}` a page element was created
   (add overlays inside `el`); `drawn {el, n, page, x}` its canvas was drawn (`page` = PDF.js page);
-  `flip {idx, x}`; `tear {x, n, el}`; `close {x}`; `closed {x}`
+  `flip {idx, x}`; `tear {x, n, el, poly}` (a piece came off page n; poly = its outline in sheet coordinates,
+  x from the spine 0..1, y 0..1 down, the same for both faces); `close {x}`; `closed {x}`
 - `side {on}`; `items` side table re-rendered; `stapled {b}`; `dropped {ids}`; `sent {o, ids}` (pigeon)
 
 Doing things:
 - `api.openBook(x, {page, bytes})` open a book at a page; `bytes` = a PDF you made (Uint8Array) for a book that
   is not on the shelf: `x = {c:"X1", a, o, y, p:[n,w,h], virtual:true}`. `api.closeReq()`.
 - `api.turn(+1|-1)`, `api.flipTo(idx)`, `api.curIdx()`, `api.pageUnder(clientX)` → page index or null.
+- `api.tornPages(c)` → Set of the page numbers of book c that are torn out (whole sheets, or sheets with less than
+  15 % left). A page item with `poly` is a piece (tear.js works out its outline); without it, a whole sheet.
 - `api.hold(name)` / `api.release(name)`: while a tool is in the hand, page turning and tearing stop (pointer
   events still reach you). Always release.
 - `api.fetchPdf(c, onProgress)` decrypted bytes of a book; `api.srcBytes(c)` cached; `api.pjsDoc(c)` PDF.js doc;

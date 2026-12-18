@@ -682,17 +682,19 @@ export class Book {
   _faces(tn) {
     const g = this.gl, U = g.U, o = this.o;
     const fEl = this.pages[tn.front], bEl = tn.back != null ? this.pages[tn.back] : null;
+    // a texture keeps the size it was first given on the GPU: one that changes size is let go and made anew
+    const put = (t, img) => { const o0 = t.image; if (o0 && (o0.width !== img.width || o0.height !== img.height)) t.dispose(); t.image = img; t.needsUpdate = true; };
     const set = (t, el, blankU) => {
       const c = el && o.face ? o.face(el) : null;
       if (!c || !c.width) { blankU.value = 1; return; }
-      blankU.value = 0; t.image = c; t.needsUpdate = true;
+      blankU.value = 0; put(t, c);
     };
     set(U.uFront.value, fEl, U.uFrontBlank);
     U.uHasBack.value = bEl ? 1 : 0;
     if (bEl) set(U.uBack.value, bEl, U.uBackBlank);
     const m = (o.mask && (o.mask(fEl) || (bEl && o.mask(bEl)))) || null;
     U.uMaskOn.value = m ? 1 : 0;
-    if (m) { U.uMask.value.image = m; U.uMask.value.needsUpdate = true; }
+    if (m) put(U.uMask.value, m);
     const pc = o.paper ? o.paper() : [239, 229, 207];
     U.uPaper.value.set(pc[0] / 255, pc[1] / 255, pc[2] / 255);
     U.uSide.value = tn.side; U.uW.value = this.W; U.uH.value = this.H;
@@ -809,7 +811,7 @@ export class Book {
         if (cut) {
           if (!cutTex || cutTex.image.width !== cut.w || cutTex.image.height !== cut.h) {
             cutTex = new g.THREE.DataTexture(cut.data, cut.w, cut.h, g.THREE.RGBAFormat);
-            cutTex.flipY = false; cutTex.minFilter = cutTex.magFilter = g.THREE.NearestFilter; cutTex.generateMipmaps = false;
+            cutTex.flipY = false; cutTex.minFilter = cutTex.magFilter = g.THREE.LinearFilter; cutTex.generateMipmaps = false;   // smooth: the side flips half way between texels
           }
           cutTex.image.data = cut.data; cutTex.needsUpdate = true;
           g.U.uCut.value = cutTex; g.U.uCutOn.value = 1;

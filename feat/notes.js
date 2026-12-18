@@ -279,7 +279,7 @@ export default function init(api) {
     const rb = box.getBoundingClientRect();
     let L = rb.left, R = rb.left + G.bw;
     if (G.land && cur <= 0) L = rb.left + G.pw; else if (G.land && cur >= total - 1) R = rb.left + G.pw;
-    const torn = new Set(api.items.filter((t) => (t.k || "page") === "page" && t.c === x.c).map((t) => t.p));
+    const torn = api.tornPages ? api.tornPages(x.c) : new Set(api.items.filter((t) => (t.k || "page") === "page" && t.c === x.c).map((t) => t.p));
     const ew = (sel) => { const e = document.querySelector(sel); return e && e.style.display !== "none" ? e.offsetWidth : 0; };
     const wr = ew("#reader .edge.r"), wl = ew("#reader .edge.l");
     const fh = clamp(G.ph * 0.042, 11, 20);

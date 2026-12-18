@@ -214,20 +214,15 @@ body.open #f, .hk #f { display:none; }
 /* torn pages: the stub left in the book, the sheet that flies off */
 .pg.torn { background:none !important; }
 .pg.torn > * { display:none !important; }
-/* the still layers under the book that show through a torn sheet (app.js underMake) */
-.und { position:absolute; display:none; overflow:hidden; pointer-events:none; background-color:var(--paper, #efe5cf); }
-.und canvas { position:absolute; left:0; top:0; width:100%; height:100%; }
-.und::after { content:""; position:absolute; inset:0; pointer-events:none; }
-.und-l::after { background:linear-gradient(270deg, rgba(60,40,20,.3), rgba(60,40,20,.07) 7%, transparent 15%, transparent 88%, rgba(60,40,20,.08)); }
-.und-r::after { background:linear-gradient(90deg, rgba(60,40,20,.3), rgba(60,40,20,.07) 7%, transparent 15%, transparent 88%, rgba(60,40,20,.08)); }
-.und.uep { background-color:#e8dcc0; background-image:var(--marble, none); background-size:300px 300px; }
-.und.uep canvas { display:none; }
 .pg.torn::after { background:none !important; }
 .pg.torn::before { z-index:1; content:""; position:absolute; top:0; bottom:0; width:11%; background-color:var(--paper, #efe5cf); background-image:var(--grain, none); }
 .pg.torn.--right::before { left:0; clip-path:var(--stub-r); }
 .pg.torn.--left::before { right:0; clip-path:var(--stub-l); }
-.tornfly { position:absolute; z-index:7; pointer-events:none; }
-.tornfly canvas { width:100%; height:100%; display:block; filter:sepia(.2); }
+/* a sheet torn along a worked-out line (app.js applyShapes): what is left of it, its torn edges and cracks */
+.pg.torn.shaped::before { left:0; right:0; width:auto; clip-path:var(--keep); }
+.pg canvas.tear-edge { z-index:1; pointer-events:none; }
+.tornfly { position:absolute; z-index:7; pointer-events:none; filter:drop-shadow(0 6px 8px rgba(0,0,0,.35)); }
+.tornfly canvas { width:100%; height:100%; display:block; }
 
 /* side tables */
 .mesita { position:absolute; border-radius:50%; cursor:pointer;
@@ -425,6 +420,6 @@ html.d3 { scrollbar-gutter:auto; }
   </div>
 </div>
 
-<script type="module" src="app.js?v=20261218134410"></script>
+<script type="module" src="app.js?v=20261218142827"></script>
 </body>
 </html>
