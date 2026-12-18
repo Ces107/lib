@@ -44,7 +44,7 @@ Other parents: `api.rooms.{room, desk, reader, box, side, stable, mesa, mesaR, c
 
 State (getters): `CAT` (catalogue: `items`, `stages`), `BY[code]` → item `{c code, a author, o title, y year,
 l note, p:[pages, widthPt, heightPt], b bytes}`, `ORDER` (reading order, null = bookend), `READING` (open item
-or null), `SIDE` (side view open), `pf` (page-flip instance), `doc` (PDF.js document of the open book), `G`
+or null), `SIDE` (side view open), `pf` (page-turning engine, flip.js: getCurrentPageIndex, flip, flipNext, flipPrev, refresh), `doc` (PDF.js document of the open book), `G`
 (book geometry `{land, pw, ph, bw, left, top}`), `PAGES` (page elements; a PDF page has `dataset.pdf` = page
 number), `N`, `HOLD`, `items`, `bundles`, `READ` (Set), `POS[c]` (last page), `SEEN[c]` (ms of last open),
 `OPENS[c]` (times opened), `BORN` (first visit ms), `COL[c]` = [cloth, ink].

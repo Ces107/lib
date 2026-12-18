@@ -1,5 +1,5 @@
 // Lecturas: a bookcase you read from.
-// Drag a spine onto the desk mat: the room zooms in and the book opens with page turns (page-flip, MIT),
+// Drag a spine onto the desk mat: the room zooms in and the book opens with page turns (flip.js),
 // its pages drawn by PDF.js onto paper. PDFs and catalogue are AES-GCM encrypted; the key comes from the password.
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -425,6 +425,8 @@ async function openBook(x, ghost, opt = {}) {
     const d = await lib.getDocument({ data: bytes, ...pdfOpts() }).promise;
     if (tok !== TOK) { freeDoc(d); return; }
     doc = d; N = d.numPages;
+    await FLIPP;
+    if (tok !== TOK) return;
     build(0);
     emit("open", { x });
     const saved = OPT.page > 0 ? Math.min(N, OPT.page) : POS[x.c] > 0 ? Math.min(N, POS[x.c]) : 0;
@@ -469,15 +471,15 @@ function build(startIdx) {
   box.append(block);
   PAGES = makePages(x);
   PAGES.forEach((el) => { if (el.dataset.pdf) emit("page", { el, n: Number(el.dataset.pdf), x }); });
-  const book = new St.PageFlip(block, {
-    width: G.pw, height: G.ph, size: "fixed", autoSize: false, usePortrait: !G.land, showCover: true,
-    startPage: clamp(startIdx, 0, PAGES.length - 1), flippingTime: 750, maxShadowOpacity: 0.45,
-    mobileScrollSupport: false, drawShadow: true, showPageCorners: true,
+  marbleFor(block);
+  const book = new Flip.Book(block, {
+    width: G.pw, height: G.ph, portrait: !G.land, startPage: clamp(startIdx, 0, PAGES.length - 1),
+    face: pageFace, mask: maskOf, paper: () => paperOf(READING).rgb, sound: pageSound,
+    isTorn: (el) => el.classList.contains("torn"), holed: (el) => !!el._shape,
   });
   book.loadFromHTML(PAGES);
   pf = book;
   block.style.position = "relative";
-  underMake(block);
   book.on("flip", (e) => { if (pf === book) onFlip(e.data); });
   book.on("changeState", (e) => { if (pf === book) FSTATE = e.data; });
   FSTATE = "read";
@@ -493,7 +495,6 @@ function onFlip(idx) {
   store();
   decorate(idx);
   pump();
-  underUpdate();
   emit("flip", { idx, x });
 }
 
@@ -597,47 +598,99 @@ async function draw(p, tok) {
   p._done = true;
 }
 
-// ---------- what shows through a torn sheet ----------
-// The flip engine only builds the spread on screen, so under a torn (transparent) sheet there would be nothing.
-// Two still layers lie under the book, one per half. Each shows the first whole page further into the book on
-// its side: right = the next untorn right-hand page, left = the previous untorn left-hand page (single-page
-// view: the next untorn page). Whole pages on top cover them completely; they never move when a page turns.
-let UND = null;
-function underMake(block) {
-  UND = {};
-  for (const s of G.land ? ["l", "r"] : ["r"]) {
-    const el = document.createElement("div");
-    el.className = "und und-" + s;
-    Object.assign(el.style, { left: (G.land && s === "r" ? G.pw : 0) + "px", top: "0px", width: G.pw + "px", height: G.ph + "px" });
-    el.style.setProperty("--marble", block.style.getPropertyValue("--marble"));
-    el.style.setProperty("--paper", block.style.getPropertyValue("--paper"));
-    el.innerHTML = "<canvas></canvas>";
-    box.insertBefore(el, block);
-    UND[s] = { el, n: -1 };
+// ---------- what the page-turning engine (flip.js) needs from the reader ----------
+// face of a page as a canvas for the overlay (the PDF canvas, plus the canvases features draw on it)
+function pageFace(el) {
+  if (!el) return null;
+  if (el.classList.contains("ep")) return EPC;
+  if (!el.classList.contains("pg") || el.classList.contains("torn")) return null;
+  const main = el.querySelector(":scope > canvas");
+  if (!main || !main.width) return null;
+  const extras = [...el.querySelectorAll("canvas")].filter((c) => c !== main && c.width > 0 && !c.closest(".cut-hole"));
+  if (!extras.length) return main;
+  const hidden = el.style.display === "none";
+  if (hidden) { el.style.visibility = "hidden"; el.style.display = "block"; }
+  const r = el.getBoundingClientRect();
+  const out = document.createElement("canvas"); out.width = main.width; out.height = main.height;
+  const g = out.getContext("2d"), kx = out.width / Math.max(1, r.width), ky = out.height / Math.max(1, r.height);
+  g.drawImage(main, 0, 0);
+  for (const c of extras) {
+    const q = c.getBoundingClientRect(), cs = getComputedStyle(c);
+    if (!q.width || cs.display === "none" || cs.visibility === "hidden") continue;
+    g.globalAlpha = Number(cs.opacity) || 1;
+    try { g.drawImage(c, (q.left - r.left) * kx, (q.top - r.top) * ky, q.width * kx, q.height * ky); } catch (e) { /* tainted or gone */ }
   }
+  g.globalAlpha = 1;
+  if (hidden) { el.style.display = "none"; el.style.visibility = ""; }
+  return out;
 }
-function underTarget(s) {
-  const x = READING; if (!x || !pf || !N) return null;
-  const torn = tornPages(x.c); if (!torn.size) return null;
-  const idx = pf.getCurrentPageIndex();
-  if (idx <= 0 || idx >= PAGES.length - 1) return null;   // closed, front or back: only the cover shows
-  let n, step;
-  if (!G.land) { n = idx; step = 1; } else if (s === "r") { n = idx + 2; step = 2; } else { n = idx - 3; step = -2; }
-  while (torn.has(n)) n += step;
-  return n >= 1 && n <= N ? n : 0;   // 0 = past the last page: the endpaper inside the cover
+// the marbled endpaper as a canvas (its CSS background is an SVG; drawn once per book)
+let EPC = null;
+function marbleFor(block) {
+  EPC = null;
+  const m = /url\("(.*)"\)/.exec(block.style.getPropertyValue("--marble")); if (!m) return;
+  const img = new Image(), w = G.pw, h = G.ph;
+  img.onload = () => {
+    const c = document.createElement("canvas"); c.width = Math.min(900, w); c.height = Math.round(c.width * h / w);
+    const g = c.getContext("2d"), k = c.width / w; g.fillStyle = "#e8dcc0"; g.fillRect(0, 0, c.width, c.height);
+    for (let y = 0; y < c.height; y += 300 * k) for (let x = 0; x < c.width; x += 300 * k) g.drawImage(img, x, y, 300 * k, 300 * k);
+    EPC = c;
+  };
+  img.src = m[1];
 }
-async function underUpdate() {
-  if (!UND) return;
-  const tok = TOK;
-  for (const s of Object.keys(UND)) {
-    const u = UND[s], n = underTarget(s);
-    if (n === null) { u.el.style.display = "none"; continue; }
-    u.el.style.display = "block";
-    u.el.classList.toggle("uep", n === 0);
-    if (n === 0 || n === u.n) { u.n = n; continue; }
-    u.n = n;
-    try { await renderPage(u.el.querySelector("canvas"), n, tok); } catch (e) { console.warn(e); }
-    if (tok !== TOK) return;
+// what is left of a sheet, as an alpha mask in sheet coordinates (u from the spine): white = paper
+let STUBPOLY = null;
+function stubPoly() {   // the old fixed stub (pages torn before tears had shapes): the ragged strip at the spine
+  if (STUBPOLY) return STUBPOLY;
+  const r = rnd(7), pts = [[0, 0]];
+  for (let i = 0; i <= 22; i++) pts.push([0.11 * (1 - (r() * 55) / 100), i / 22]);
+  pts.push([0, 1]);
+  return (STUBPOLY = pts);
+}
+function maskOf(el) {
+  if (!el || !el.dataset || !el.dataset.pdf) return null;
+  if (el._mask) return el._mask;
+  const torn = el.classList.contains("torn");
+  if (!el._shape && !torn) return null;
+  const c = document.createElement("canvas"); c.width = 256; c.height = Math.round(256 * G.ph / G.pw);
+  const g = c.getContext("2d"), W = c.width, H = c.height;
+  const path = (poly) => { g.beginPath(); poly.forEach(([x, y], i) => (i ? g.lineTo(x * W, y * H) : g.moveTo(x * W, y * H))); g.closePath(); };
+  if (el._shape) {
+    g.fillStyle = "#fff"; g.fillRect(0, 0, W, H); g.fillStyle = "#000";
+    for (const poly of el._shape) { path(poly); g.fill(); }
+  } else { g.fillStyle = "#000"; g.fillRect(0, 0, W, H); g.fillStyle = "#fff"; path(stubPoly()); g.fill(); }
+  return (el._mask = c);
+}
+// paper sounds that follow the hand: a rustle whose pitch and loudness follow the speed, a soft flap on landing
+const PS = { src: null, f: null, g: null, t: 0 };
+function pageSound(type, v) {
+  if (type === "wake") { ac(); return; }
+  const a = AC; if (!a || a.state !== "running") return;
+  const now = a.currentTime;
+  if (type === "lift") { burst({ dur: 0.07, f: 3600, q: 0.8, vol: 0.035 }); return; }
+  if (type === "land") {
+    burst({ dur: 0.1, type: "lowpass", f: 520, q: 0.7, vol: 0.13 * v });
+    burst({ dur: 0.05, f: 2600, q: 0.9, vol: 0.03 * v, at: 0.012 });
+  }
+  if (type === "move" && v > 1) {
+    if (!PS.src) {
+      const len = a.sampleRate * 2, buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      PS.src = a.createBufferSource(); PS.src.buffer = buf; PS.src.loop = true;
+      PS.f = a.createBiquadFilter(); PS.f.type = "bandpass"; PS.f.Q.value = 0.9;
+      PS.g = a.createGain(); PS.g.gain.value = 0;
+      PS.src.connect(PS.f); PS.f.connect(PS.g); PS.g.connect(a.destination); PS.src.start();
+    }
+    const k = clamp(v / 2600, 0, 1);
+    PS.f.frequency.setTargetAtTime(1300 + 3400 * k, now, 0.05);
+    PS.g.gain.setTargetAtTime(0.1 * Math.pow(k, 1.25) + (Math.random() < 0.3 ? 0.012 * k : 0), now, 0.035);
+    clearTimeout(PS.t); PS.t = setTimeout(() => pageSound("stop", 0), 260);
+    return;
+  }
+  if (PS.src && (type === "stop" || type === "land" || type === "move")) {
+    PS.g.gain.setTargetAtTime(0, now, 0.04);
+    const s = PS.src; PS.src = null; clearTimeout(PS.t);
+    setTimeout(() => { try { s.stop(); s.disconnect(); } catch (e) { /* stopped */ } }, 300);
   }
 }
 
@@ -914,7 +967,7 @@ addEventListener("pointermove", (e) => {
 });
 addEventListener("pointerup", (e) => { if (T && e.pointerId === T.id) T = null; });
 addEventListener("pointercancel", (e) => { if (T && e.pointerId === T.id) T = null; });
-// page-flip listens to mouse/touch events. While a page is being torn, or a tool (pencil, scissors...) is in
+// The page engine (flip.js) listens to mouse/touch events. While a page is being torn, or a tool (pencil, scissors...) is in
 // the hand, those events are stopped in the capture phase so pages do not turn. Pointer events still flow.
 let TORE = false;
 const swallow = (e) => { if ((T && T.done) || TORE || (HOLD && READING)) e.stopImmediatePropagation(); };
@@ -958,7 +1011,7 @@ function tear(idx, dir) {
   addItem({ id, k: "page", c: x.c, p: n, side: tornEdge(n), th: thumb(src), tb: thumb(bsrc) });
   page.classList.add("torn");
   if (back) back.classList.add("torn");
-  underUpdate();
+  if (pf) pf.refresh();
   SFX.rip(); buzz([8, 30, 14]);
   emit("tear", { x, n: Number(page.dataset.pdf), el: page });
   const fly = document.createElement("div");
@@ -1507,6 +1560,9 @@ const api = {
 window.LECTURAS = api;
 
 const VER = new URL(import.meta.url).search;
+// the page-turning engine (and the tearing) load beside the reader
+let Flip = null;
+const FLIPP = import(`./flip.js${VER}`).then((m) => { Flip = m; });
 const FEATS = ["mail", "window", "seasons", "cat", "wear", "pen", "notes", "lens", "cut", "type", "timer", "board", "drawer", "chess", "books", "gramophone", "flame", "things3d", "desk3d"];
 const NOCSS = new Set(["lens", "things3d", "flame", "desk3d"]);   // features without a stylesheet
 function loadFeatures() {
