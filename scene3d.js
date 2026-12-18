@@ -724,6 +724,18 @@ export default async function init(api) {
 
   // a held book floats in front of the camera and follows the finger
   const dragPlane = new THREE.Plane();
+  // while a book is held (computer), the desk lights up: a warm glow over it, stronger when the book is over it
+  const deskGlow = new THREE.PointLight("#ffcf8a", 0, 1.9, 1.6); scene.add(deskGlow);
+  let glowTo = 0, glowRaf = 0;
+  function deskShine(to) {
+    glowTo = to; if (glowRaf) return;
+    const step = () => {
+      deskGlow.intensity += (glowTo - deskGlow.intensity) * 0.25;
+      if (Math.abs(glowTo - deskGlow.intensity) < 0.02) { deskGlow.intensity = glowTo; glowRaf = 0; } else glowRaf = requestAnimationFrame(step);
+      invalidate();
+    };
+    glowRaf = requestAnimationFrame(step);
+  }
   function liftBook(x, y) {
     const d = DR; if (!d || d.lifted) return;
     d.lifted = true; cardOff(); setHover(null);
@@ -734,6 +746,7 @@ export default async function init(api) {
     dragPlane.setFromNormalAndCoplanarPoint(dir.clone().negate(), p);
     d.q = m.quaternion.clone();
     api.shelf.busy(m.userData.book, true);
+    if (!d.touch) { deskGlow.position.set(DESK.x, DESK.top + 0.55, DESK.z + 0.1); deskShine(1.6); }
     try { navigator.vibrate && navigator.vibrate(12); } catch (e) { /* not allowed */ }
     moveBook(x, y);
   }
@@ -751,8 +764,10 @@ export default async function init(api) {
     const tilt = THREE.MathUtils.clamp((x - (d.lx ?? x)) * 0.02, -0.4, 0.4);
     d.lx = x;
     m.rotation.set(0.1, 0, (m.rotation.z * 0.8) + tilt * 0.2);
+    if (d.touch) { invalidate(); return; }
     const hot = overDesk(x, y);
-    leatherM.emissiveIntensity = hot ? 0.35 : 0.08;
+    leatherM.emissiveIntensity = hot ? 0.6 : 0.2;
+    deskShine(hot ? 4.5 : 1.6);
     invalidate();
   }
   function matPose(m) {
@@ -768,8 +783,8 @@ export default async function init(api) {
   }
   function dropBook(d, x, y, cancel) {
     const m = d.mesh, c = m.userData.book;
-    leatherM.emissiveIntensity = 0;
-    if (!cancel && overDesk(x, y) && !reading() && api.BY[c]) {
+    leatherM.emissiveIntensity = 0; deskShine(0);
+    if (!cancel && (d.touch || overDesk(x, y)) && !reading() && api.BY[c]) {
       animate(m, matPose(m), 420, () => { api.openBook(api.BY[c]); });
     } else home(m, 450);
   }
