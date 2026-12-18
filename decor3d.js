@@ -79,7 +79,25 @@ export default function decor(api, t) {
   // radiator under the window
   put("radiator.glb", { x: -RX + 0.08, z: -0.55, w: 0.8, ry: Math.PI / 2 });
   // the rug in the middle of the floor (the cat sleeps on it)
-  put("rug.glb", { x: -0.3, y: 0.003, z: -0.35, w: 2.3, ry: 0 }).then((r) => { if (r) r[0].traverse((m) => { if (m.isMesh) m.castShadow = false; }); });
+  // a plain, quiet wool rug in the room's own colours: a bottle-green field a shade darker than the walls, a walnut
+  // border and one thin dull-ochre line; drawn on a canvas with a little wool speckle, no fringe
+  {
+    const W = 512, H = 360, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+    const g = cv.getContext("2d");
+    g.fillStyle = "#3d2c22"; g.fillRect(0, 0, W, H);                       // walnut border
+    g.fillStyle = "#3b3c31"; g.fillRect(30, 30, W - 60, H - 60);           // field: muted olive
+    g.strokeStyle = "#5a4e37"; g.lineWidth = 2; g.strokeRect(42, 42, W - 84, H - 84);   // thin ochre line
+    g.strokeStyle = "rgba(0,0,0,.18)"; g.lineWidth = 1; g.strokeRect(30.5, 30.5, W - 61, H - 61);
+    const img = g.getImageData(0, 0, W, H), px = img.data;               // wool speckle
+    for (let i = 0; i < px.length; i += 4) { const n = (Math.random() - 0.5) * 16; px[i] += n; px[i + 1] += n; px[i + 2] += n; }
+    g.putImageData(img, 0, 0);
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const side = new THREE.MeshStandardMaterial({ color: "#3a2a1f", roughness: 1 });
+    const top = new THREE.MeshStandardMaterial({ map: tex, roughness: 1, metalness: 0 });
+    const rug = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.008, 1.4), [side, side, top, side, side, side]);
+    rug.position.set(-0.3, 0.004, -0.35); rug.receiveShadow = true; rug.castShadow = false;
+    scene.add(rug); t.invalidate(true);
+  }
   // pendant lamp over the middle of the room, with a soft warm bounce light
   put("pendant.glb", { x: 0, y: RH - 0.55, z: -0.4, h: 0.55 });
   const pend = new THREE.PointLight("#ffd29a", 1.3, 6, 1.3); pend.position.set(0, RH - 0.65, -0.4); scene.add(pend);
