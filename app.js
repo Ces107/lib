@@ -1042,7 +1042,7 @@ addEventListener("pointermove", (e) => {
   const dx = e.clientX - T.sx, dy = e.clientY - T.sy;
   if (Math.hypot(dx, dy) < 9) return;
   // a turn already under way, or a drag within 35 degrees of sideways (the engine turns the page with it): not a tear
-  if ((FSTATE !== "read" && FSTATE !== "fold_corner") || Math.abs(dx) > 1.43 * Math.abs(dy)) { T = null; return; }
+  if (FSTATE !== "read" || (pf.turn && pf.turn.phase !== "hover") || Math.abs(dx) > 1.43 * Math.abs(dy)) { T = null; return; }
   if (!tearStart(e)) T = null;
 });
 addEventListener("pointerup", (e) => { if (T && e.pointerId === T.id) tearUp(); });

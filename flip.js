@@ -487,6 +487,8 @@ export class Book {
   _drag(p) {
     const tn = this.turn, now = performance.now();
     const tgt = tn.map(p);
+    // up/down while turning: the held point follows only a little (soft rubber band), so the fold stays sane
+    if (!tn.hard && tn.P0) { const lim = this.H * 0.1, d = tgt[1] - tn.P0[1]; tgt[1] = tn.P0[1] + lim * Math.tanh(d / lim); }
     tn.hist.push([now, tgt[0], tgt[1]]); while (tn.hist.length > 6 || (tn.hist.length > 2 && now - tn.hist[0][0] > 90)) tn.hist.shift();
     if (tn.hard) {
       tn.phi = Math.acos(clamp(tgt[0] / this.W, -1, 1));
